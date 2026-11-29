@@ -24,7 +24,7 @@ final class Lang {
     private TagResolver styles = TagResolver.empty();
     static final java.util.List<String> STYLES = java.util.List.of("ok", "warn", "err", "dim", "hi", "acc", "head", "bar", "req", "opt");
 
-    static final int LANG_VERSION = 4;
+    static final int LANG_VERSION = 5;
 
     Lang(TsmpPlugin plugin) { this.plugin = plugin; }
 

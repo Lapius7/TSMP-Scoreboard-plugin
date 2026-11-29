@@ -24,6 +24,9 @@ permissions:
   tsmp.export:
     description: CSV 出力
     default: op
+  tsmp.vars.others:
+    description: 他のプレイヤーの変数一覧(/tsmp vars <プレイヤー>)
+    default: op
   tsmp.reload:
     description: 設定の再読み込みと状態表示
     default: op
@@ -47,6 +50,7 @@ permissions:
       tsmp.area: true
       tsmp.project: true
       tsmp.export: true
+      tsmp.vars.others: true
       tsmp.reload: true
       tsmp.log: true
       tsmp.rollback: true

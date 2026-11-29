@@ -55,7 +55,7 @@ TSMP-Scoreboard は、プレイヤーが置いた・壊した・整地したブ�
 
 Paper 26.3 と Java 25 が必要です。PlaceholderAPI は任意で、プレースホルダーを使うときだけ要ります。
 
-1. [Releases](https://github.com/Lapius7/TSMP-Scoreboard-plugin/releases) から `tsmp-scoreboard-0.4.1.jar` を取り、`plugins/` に入れます。
+1. [Releases](https://github.com/Lapius7/TSMP-Scoreboard-plugin/releases) から `tsmp-scoreboard-0.5.0.jar` を取り、`plugins/` に入れます。
 2. サーバーを再起動します。`plugins/TSMP-Scoreboard/` に `config.yml`・`lang.yml`・`tsmp.db` ができます。
 3. プロジェクトを作ります: `/tsmp project create <名前>`
 4. 範囲を足します。`/tsmp wand` で棒を受け取り、左クリックで 1 点目、右クリックで反対側の角を選んで `/tsmp project area <名前> add` を実行します。座標でも指定できます: `/tsmp project area <名前> add <ワールド|all> x1 y1 z1 x2 y2 z2`
@@ -63,6 +63,8 @@ Paper 26.3 と Java 25 が必要です。PlaceholderAPI は任意で、プレー
 6. 表示します: `/tsmp board create <id> project.<名前>.place,project.<名前>.break`。自分だけなら `/tsmp sidebar project.<名前>.place` です。
 
 0.4.0 からの更新は何もいりません。スキーマの変更はなく、ボードの `table` は描き方が変わるだけです。プロジェクト・ゾーンの範囲内でのブロック別の数(`project.<名前>.break.IRON_ORE`)は 0.4.0 から記録しています。0.4.0 より前の分は、これらの項目では 0 から数えます。
+
+0.4.x からの更新: DB の変更はありません。`lang.yml` は 0.5.0 の既定値(`vars` の文言が増えます)に置き換わり、元のファイルは `lang.yml.old` に残ります。編集していた内容は手で戻してください。
 
 0.3.0 からの更新: DB は自動で移行します(スキーマ 4。ボードに見出し・並べ方・更新間隔・大きさ・背景の列が増えるだけで、既存のボードとプロジェクトはそのまま動き、実行中のプロジェクトも数え続けます)。`project start <名前>` は、無いプロジェクトを作らなくなりました。先に `project create` を使ってください。`lang.yml` は 0.4.0 の既定値に置き換わり、元のファイルは `lang.yml.old` に残ります。
 
@@ -99,6 +101,8 @@ Paper 26.3 と Java 25 が必要です。PlaceholderAPI は任意で、プレー
 | `/tsmp board create <名前> <項目,項目…> [行数]` | `tsmp.board`(OP) | いまの位置にボードを作る |
 | `/tsmp board edit <名前> <操作> [値]` | `tsmp.board`(OP) | ボードをその場で変える: `items`・`add`・`remove`・`move`・`label`・`title`・`rows`・`mode`(`rank` / `table`)・`interval`・`scale`・`bg`・`here` |
 | `/tsmp board clone <名前> <新しい名前>` / `remove <名前>` / `move <名前>` / `refresh` | `tsmp.board`(OP) | 複製、削除(確認つき)、自分の位置へ移動、再描画 |
+| `/tsmp vars [プレイヤー] [絞り込み] [ページ]`(別名 `placeholders`) | `tsmp.use`、他人は `tsmp.vars.others`(OP) | `%tsmp_…%` の変数を、説明と現在値つきで分類して一覧表示(基本・ブロック別・ゾーン・プロジェクト・順位・全体合計・今回の作業)。絞り込みはグループ名・名前の一部・ゾーン名・プロジェクト名・`block.*` のような `*` つきの指定で、`*` つきなら値が 0 のブロックも出ます。名前をクリックすると入力欄に入り、ホバーで使える場所が分かります。`vars <変数名>` で 1 つの詳細(説明・上位3・PAPI 表記・コマンド例) |
+| `/tsmp vars export [プレイヤー]` | `tsmp.export`(OP) | 変数一覧を CSV で書き出し |
 | `/tsmp export [項目\|all]` | `tsmp.export`(OP) | `plugins/TSMP-Scoreboard/exports/` に CSV を書き出し |
 | `/tsmp reload` / `/tsmp status` | `tsmp.reload`(OP) | 設定と lang の再読み込み、内部状態の表示 |
 
@@ -159,6 +163,7 @@ PlaceholderAPI が必要です。識別子は `tsmp`、`<spec>` は `/tsmp top` 
 | `%tsmp_label_<spec>%` | 項目の表示名 |
 | `%tsmp_progress_<ゾーン>%` / `remaining_<ゾーン>` | 進捗(%)、残りブロック数 |
 | `%tsmp_zone%` / `%tsmp_zone_type%` / `%tsmp_project%` | いるゾーン、その種別、進行中のプロジェクト |
+| `%tsmp_total_<項目>%` | 項目のサーバー全体の合計 |
 | `%tsmp_session_break%` / `%tsmp_session_place%` | 今回の作業の合計 |
 
 ## 設定
@@ -186,7 +191,7 @@ PlaceholderAPI が必要です。識別子は `tsmp`、`<spec>` は `/tsmp top` 
 
 ## テスト
 
-別の Paper 26.3 サーバーに、このリポジトリに含まないテスト用プラグインを入れて確認しました。Proxy で作った擬似プレイヤーから、本物のコマンド実行とタブ補完を呼び、本物のブロックに対して `BlockPlaceEvent` を発火して確かめます。0.4.1 では、サーバーを 4 回起動して 388 項目が通りました(360 + 15 + 6 + 7)。範囲内のブロック別の数(範囲の内外、置く・壊す、全体の数との違い)と表の桁揃えも含みます。別に、0.3.0 の jar でボード・保存された全員向けサイドバー・個人のサイドバーと HUD を作ってから 0.4.0 に差し替える確認も行い、14 項目中 13 項目が通りました(残る 1 項目は期待する文言の誤りで、更新自体は成功しています)。内容は次のとおりです。
+別の Paper 26.3 サーバーに、このリポジトリに含まないテスト用プラグインを入れて確認しました。Proxy で作った擬似プレイヤーから、本物のコマンド実行とタブ補完を呼び、本物のブロックに対して `BlockPlaceEvent` を発火して確かめます。0.5.0 では、サーバーを 4 回起動して 424 項目が通りました(396 + 15 + 6 + 7)。`/tsmp vars`(一覧・権限・絞り込み・詳細・CSV・タブ補完・PlaceholderAPI と同じ値)も含みます。範囲内のブロック別の数(範囲の内外、置く・壊す、全体の数との違い)と表の桁揃えも含みます。別に、0.3.0 の jar でボード・保存された全員向けサイドバー・個人のサイドバーと HUD を作ってから 0.4.0 に差し替える確認も行い、14 項目中 13 項目が通りました(残る 1 項目は期待する文言の誤りで、更新自体は成功しています)。内容は次のとおりです。
 
 - プロジェクトの作成と開始の分離、複数項目のボード・サイドバー・HUD と `edit`、ブロック指定、すべてのコマンドの使い方・ヘルプ画面(権限のない人に見える範囲を含む)、編集したボードの再起動後の保持
 - 0.1.0 の DB からの更新(ゾーンに紐づいたプロジェクト、全域を数えるもの、終了済みのものを含む)

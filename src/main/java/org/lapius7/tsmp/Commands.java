@@ -29,7 +29,7 @@ final class Commands implements CommandExecutor, TabCompleter {
     private Lang l() { return pl.lang(); }
 
     private static final List<String> SUBS = List.of("help", "me", "top", "block", "session", "sidebar", "hud", "zone", "project",
-            "log", "board", "wand", "export", "reload", "status");
+            "log", "board", "wand", "export", "vars", "reload", "status");
 
     private boolean can(CommandSender s, String perm) { return s.hasPermission(perm); }
 
@@ -64,6 +64,7 @@ final class Commands implements CommandExecutor, TabCompleter {
                 l().send(s, "wand.given");
             }
             case "export" -> { if (need(s, "tsmp.export")) export(s, r); }
+            case "vars", "placeholders" -> { if (need(s, "tsmp.use")) vars(s, r); }
             case "reload" -> {
                 if (!need(s, "tsmp.reload")) break;
                 pl.reload();
@@ -1091,6 +1092,59 @@ final class Commands implements CommandExecutor, TabCompleter {
         }
     }
 
+    // ---------- vars ----------
+    private Vars varsObj;
+    private Vars vars() { if (varsObj == null) varsObj = new Vars(pl); return varsObj; }
+
+    private void vars(CommandSender s, String[] a) {
+        List<String> args = new ArrayList<>(Arrays.asList(a));
+        int page = 1;
+        if (args.size() > 1 && Edit.isNum(args.get(args.size() - 1))) page = Integer.parseInt(args.remove(args.size() - 1));
+        boolean csv = !args.isEmpty() && args.get(0).equalsIgnoreCase("export");
+        if (csv) {
+            if (!need(s, "tsmp.export")) return;
+            args.remove(0);
+        }
+        UUID u = null;
+        String playerArg = null;
+        if (!args.isEmpty()) {
+            String f = args.get(0);
+            boolean grp = Vars.GROUPS.contains(f.toLowerCase(Locale.ROOT));
+            UUID cand = grp ? null : pl.uuidOf(f);
+            if (cand != null) { u = cand; playerArg = f; args.remove(0); }
+        }
+        if (u == null) {
+            if (s instanceof Player p) u = p.getUniqueId();
+            else { usage(s, "vars"); return; }
+        }
+        boolean self = s instanceof Player p && p.getUniqueId().equals(u);
+        if (!self && !need(s, "tsmp.vars.others")) return;
+        if (csv) { varsCsv(s, u); return; }
+        String filter = args.isEmpty() ? null : args.get(0);
+        if (filter != null && args.size() == 1 && page == 1 && Edit.isNum(filter)) { page = Integer.parseInt(filter); filter = null; }
+        if (filter != null) {
+            var v = vars().find(u, filter);
+            if (v != null) { vars().detail(s, u, v); return; }
+        }
+        vars().list(s, u, self, playerArg, filter, page);
+    }
+
+    private void varsCsv(CommandSender s, UUID u) {
+        String stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+        String fname = "vars-" + pl.nameOf(u).replaceAll("[^A-Za-z0-9._-]", "_") + "-" + stamp + ".csv";
+        Path out = pl.getDataFolder().toPath().resolve("exports").resolve(fname);
+        List<String> lines = vars().csv(u);
+        Bukkit.getScheduler().runTaskAsynchronously(pl, () -> {
+            try {
+                Files.createDirectories(out.getParent());
+                Files.write(out, lines, StandardCharsets.UTF_8);
+                Bukkit.getScheduler().runTask(pl, () -> l().send(s, "export.done", Lang.p("file", "exports/" + fname), Lang.p("rows", lines.size() - 1)));
+            } catch (IOException e) {
+                Bukkit.getScheduler().runTask(pl, () -> l().send(s, "rollback.error", Lang.p("error", e.getMessage())));
+            }
+        });
+    }
+
     // ---------- CSV ----------
     private static String q(String v) { return '"' + v.replace("\"", "\"\"") + '"'; }
 
@@ -1206,6 +1260,23 @@ final class Commands implements CommandExecutor, TabCompleter {
                 return n == 2 ? f(List.of("mined", "placed"), cur) : List.of();
             }
             case "session" -> { return n == 1 && can(s, "tsmp.use") ? f(List.of("reset"), cur) : List.of(); }
+            case "vars", "placeholders" -> {
+                if (!can(s, "tsmp.use")) return List.of();
+                List<String> l = new ArrayList<>();
+                if (n == 1) {
+                    if (can(s, "tsmp.vars.others")) l.addAll(pl.knownNames());
+                    if (can(s, "tsmp.export")) l.add("export");
+                }
+                if (n <= 2) {
+                    l.addAll(Vars.GROUPS);
+                    l.addAll(projectNames());
+                    l.addAll(areaNames());
+                    l.add("block.*");
+                    UUID me = s instanceof Player p ? p.getUniqueId() : null;
+                    if (me != null) l.addAll(vars().names(me));
+                }
+                return f(l.stream().distinct().toList(), cur);
+            }
             case "sidebar", "sb" -> { return tabSidebar(s, a, n, cur); }
             case "hud" -> {
                 if (!can(s, "tsmp.use")) return List.of();

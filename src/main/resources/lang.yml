@@ -1,5 +1,5 @@
 # メッセージは MiniMessage 形式。<prefix> は自動で使えます。変更後は /tsmp reload。
-lang-version: 4
+lang-version: 5
 prefix: "<gradient:#7dd3fc:#a78bfa>TSMP</gradient> <bar>»</bar> "
 
 no-permission: "<prefix><err>権限がありません。"
@@ -337,8 +337,51 @@ help:
     zone: ゾーン
     project: プロジェクト
     admin: 管理
-  order: "me,top,block,session,sidebar,sidebar-edit,sidebar-all,sidebar-all-edit,hud,hud-edit,board,board-list,board-info,board-create,board-edit,board-clone,board-remove,board-refresh,zone,zone-list,zone-info,zone-create,zone-redefine,zone-type,zone-types,zone-stats,zone-top,zone-inside,zone-tp,zone-reset,zone-delete,project,project-list,project-create,project-start,project-end,project-info,project-top,project-report,project-reset,project-delete,project-area,project-area-add,project-area-link,project-area-remove,log,log-lookup,log-rollback,log-confirm,log-cancel,log-stats,wand,export,reload,status"
+  order: "me,top,block,session,vars,sidebar,sidebar-edit,sidebar-all,sidebar-all-edit,hud,hud-edit,board,board-list,board-info,board-create,board-edit,board-clone,board-remove,board-refresh,zone,zone-list,zone-info,zone-create,zone-redefine,zone-type,zone-types,zone-stats,zone-top,zone-inside,zone-tp,zone-reset,zone-delete,project,project-list,project-create,project-start,project-end,project-info,project-top,project-report,project-reset,project-delete,project-area,project-area-add,project-area-link,project-area-remove,log,log-lookup,log-rollback,log-confirm,log-cancel,log-stats,wand,export,reload,status"
 
+vars:
+  title: "変数一覧 <name>"
+  none: "<prefix><warn>「<filter>」に合う変数はありません。<dim>(/tsmp vars block.* で全ブロックを表示)"
+  row: " <var> <dim><desc> <warn><value>"
+  hint: " <dim>名前をクリックで入力欄へ。/tsmp vars <変数名> で詳細、block.* のように * で絞り込み"
+  group:
+    basic: 基本
+    block: ブロック別(全体)
+    zone: ゾーン
+    project: プロジェクト
+    rank: 順位・上位
+    total: 全体合計
+    session: 今回の作業
+    other: そのほか
+  d-basic: "<label>(全体)"
+  d-block: "<block> の<label>(全体)"
+  d-zone: "ゾーン <name> の<label>"
+  d-progress: "ゾーン <name> の進捗(%)"
+  d-remaining: "ゾーン <name> の残り量"
+  d-zone-block: "ゾーン <name> の <block> の<label>"
+  d-project: "プロジェクト <name> の<label>"
+  d-project-block: "プロジェクト <name> の <block> の<label>"
+  d-rank: "<label>の順位"
+  d-top-name: "<label>の1位の名前"
+  d-top-value: "<label>の1位の値"
+  d-total: "<label>のサーバー合計"
+  d-session: "今回の作業の<label>"
+  d-zone-now: "今いるゾーンの名前"
+  d-zone-type: "今いるゾーンの種別"
+  d-project-now: "進行中のプロジェクト名"
+  hover-where: "使える場所:"
+  hover-board: " ボード: /tsmp board create b1 の表示行に <papi>"
+  hover-sidebar: " サイドバー: 他のプラグインのスコアボード・TAB の表示に <papi>"
+  hover-hud: " HUD・チャット: PlaceholderAPI 対応の表示欄に <papi>"
+  hover-tab: " TAB など: 行の文字列に <papi> をそのまま書く"
+  hover-click: "クリックで入力欄に入れる"
+  k-desc: "説明"
+  k-value: "現在値"
+  k-papi: "PAPI"
+  k-top: "上位3"
+  k-use: "使い方"
+  k-blank: " "
+  no-cmd: "(集計の指定ではないので、表示欄に直接書く)"
 cmd:
   me:
     u: "/tsmp me [名前]"
@@ -367,6 +410,13 @@ cmd:
     g: check
     p: tsmp.use
     e: "/tsmp session"
+    run: true
+  vars:
+    u: "/tsmp vars [プレイヤー] [絞り込み] [ページ]"
+    d: "使える変数(%tsmp_…%)の一覧と現在値。変数名で詳細、export で CSV"
+    g: check
+    p: tsmp.use
+    e: "/tsmp vars block.*"
     run: true
   sidebar:
     u: "/tsmp sidebar [off|session|項目,項目…]"

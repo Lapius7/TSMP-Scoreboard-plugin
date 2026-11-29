@@ -55,7 +55,7 @@ TSMP-Scoreboard counts the blocks players place, break and level, per player, pe
 
 You need Paper 26.3 and Java 25. PlaceholderAPI is optional and only needed for the placeholders.
 
-1. Download `tsmp-scoreboard-0.4.1.jar` from the [Releases](https://github.com/Lapius7/TSMP-Scoreboard-plugin/releases) page and put it in `plugins/`.
+1. Download `tsmp-scoreboard-0.5.0.jar` from the [Releases](https://github.com/Lapius7/TSMP-Scoreboard-plugin/releases) page and put it in `plugins/`.
 2. Restart the server. `config.yml`, `lang.yml` and `tsmp.db` are created in `plugins/TSMP-Scoreboard/`.
 3. Create a project: `/tsmp project create <name>`.
 4. Give it a range: select two corners with `/tsmp wand` (left-click one corner, right-click the opposite one) (the selection is outlined with particles that only you can see) and run `/tsmp project area <name> add`, or pass coordinates: `/tsmp project area <name> add <world|all> x1 y1 z1 x2 y2 z2`.
@@ -63,6 +63,8 @@ You need Paper 26.3 and Java 25. PlaceholderAPI is optional and only needed for 
 6. Show it: `/tsmp board create <id> project.<name>.place,project.<name>.break`, or `/tsmp sidebar project.<name>.place` for yourself.
 
 Upgrading from 0.4.0 needs nothing: there is no schema change, and the board `table` layout only changes how it is drawn. Counts per block inside a project or zone (`project.<name>.break.IRON_ORE`) are recorded from 0.4.0 on; anything played before 0.4.0 counts from 0 for those items.
+
+Upgrading from 0.4.x: no database change. `lang.yml` is replaced by the 0.5.0 defaults (it gains the `vars` texts) and the old file is kept as `lang.yml.old`; copy your edits back by hand.
 
 Upgrading from 0.3.0: the database is migrated automatically (schema 4: boards get title, layout, interval, size and background columns; existing boards and projects keep working, and running projects keep counting). `project start <name>` no longer creates a missing project; use `project create` first. `lang.yml` is replaced by the 0.4.0 defaults and the old file is kept as `lang.yml.old`.
 
@@ -99,6 +101,8 @@ Upgrading from 0.1.0 is automatic. A project that was tied to an area keeps that
 | `/tsmp board create <name> <items> [rows]` | `tsmp.board` (OP) | Create a board at your position; `<items>` is comma-separated |
 | `/tsmp board edit <name> <op> [value]` | `tsmp.board` (OP) | Change a board in place: `items`, `add`, `remove`, `move`, `label`, `title`, `rows`, `mode` (`rank` / `table`), `interval`, `scale`, `bg`, `here` |
 | `/tsmp board clone <name> <new>` / `remove <name>` / `move <name>` / `refresh` | `tsmp.board` (OP) | Duplicate, delete (with confirmation), move to you, redraw |
+| `/tsmp vars [player] [filter] [page]` (alias `placeholders`) | `tsmp.use`; other players: `tsmp.vars.others` (OP) | List the `%tsmp_…%` variables with description and current value, grouped (basic, per block, zones, projects, rank, totals, session). The filter is a group name, a partial name, a zone or project name, or a `*` pattern such as `block.*` (which also shows zero-valued blocks). Click a name to put it in the chat box; hover shows where it works. `vars <name>` shows one variable (description, top 3, PAPI form, command examples) |
+| `/tsmp vars export [player]` | `tsmp.export` (OP) | Write the variable list as CSV |
 | `/tsmp export [item\|all]` | `tsmp.export` (OP) | Write CSV files to `plugins/TSMP-Scoreboard/exports/` |
 | `/tsmp reload` / `/tsmp status` | `tsmp.reload` (OP) | Reload config and lang; show internal status |
 
@@ -159,6 +163,7 @@ Requires PlaceholderAPI. Identifier: `tsmp`. `<spec>` is the same item text as i
 | `%tsmp_label_<spec>%` | Display name of the item |
 | `%tsmp_progress_<zone>%` / `remaining_<zone>` | Progress in %, blocks left |
 | `%tsmp_zone%` / `%tsmp_zone_type%` / `%tsmp_project%` | Zone the player stands in, its type, active project |
+| `%tsmp_total_<spec>%` | Server-wide total of the item |
 | `%tsmp_session_break%` / `%tsmp_session_place%` | This session's totals |
 
 ## Configuration
@@ -186,7 +191,7 @@ Requires PlaceholderAPI. Identifier: `tsmp`. `<spec>` is the same item text as i
 
 ## Testing
 
-A test plugin (not part of this repository) was loaded on a separate Paper 26.3 server. It simulates players with proxy objects, runs `/tsmp` through the real command executor and tab completer, and fires real `BlockPlaceEvent` events against real blocks. The 0.4.1 runs passed 388 checks (360 + 15 + 6 + 7 over four server starts), including counts per block inside project and zone ranges (in-range versus outside, `place` versus `break`, against the global count) and the table alignment, and a separate upgrade run from the real 0.3.0 jar (a board, a persisted `sidebar all`, a personal sidebar and a HUD, then 0.4.0 swapped in) passed 13 of 14 checks; the one miss was a wrong expected message, not a failure of the edit. They cover creating and starting projects separately, multi-item boards, sidebars and HUDs with `edit`, block filters, the usage and help screens for every command (including what a player without permission can see), persistence of edited boards across a restart, the upgrade from a 0.1.0 database (including a project tied to an area, one that covered everything, and an ended one), the project and range flow with confirmations and error messages, counting inside and outside ranges, tab completion at every position for admins, normal players and players with no permission, the spec error messages across all spec-taking commands, and the broadcast sidebar (join, personal override and hide, replace, stop, world and area filters, restart persistence, and the `persist` and `allow-personal-hide` switches), and a 0.1.0 `lang.yml` carried over unchanged (the removed ETA text falls back to the default). An older 0.1.0 suite of 93 checks covered counting, anti-abuse, areas, the log and rollback, boards and the HUD text.
+A test plugin (not part of this repository) was loaded on a separate Paper 26.3 server. It simulates players with proxy objects, runs `/tsmp` through the real command executor and tab completer, and fires real `BlockPlaceEvent` events against real blocks. The 0.5.0 runs passed 424 checks (396 + 15 + 6 + 7 over four server starts), including `/tsmp vars` (listing, permissions, filters, detail, CSV, tab completion, values matching PlaceholderAPI), including counts per block inside project and zone ranges (in-range versus outside, `place` versus `break`, against the global count) and the table alignment, and a separate upgrade run from the real 0.3.0 jar (a board, a persisted `sidebar all`, a personal sidebar and a HUD, then 0.4.0 swapped in) passed 13 of 14 checks; the one miss was a wrong expected message, not a failure of the edit. They cover creating and starting projects separately, multi-item boards, sidebars and HUDs with `edit`, block filters, the usage and help screens for every command (including what a player without permission can see), persistence of edited boards across a restart, the upgrade from a 0.1.0 database (including a project tied to an area, one that covered everything, and an ended one), the project and range flow with confirmations and error messages, counting inside and outside ranges, tab completion at every position for admins, normal players and players with no permission, the spec error messages across all spec-taking commands, and the broadcast sidebar (join, personal override and hide, replace, stop, world and area filters, restart persistence, and the `persist` and `allow-personal-hide` switches), and a 0.1.0 `lang.yml` carried over unchanged (the removed ETA text falls back to the default). An older 0.1.0 suite of 93 checks covered counting, anti-abuse, areas, the log and rollback, boards and the HUD text.
 
 **Not verified**:
 
