@@ -17,7 +17,7 @@ final class Lang {
     private final MiniMessage mm = MiniMessage.miniMessage();
     private YamlConfiguration y = new YamlConfiguration();
 
-    static final int LANG_VERSION = 3;
+    static final int LANG_VERSION = 4;
 
     Lang(TsmpPlugin plugin) { this.plugin = plugin; }
 

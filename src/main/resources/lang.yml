@@ -1,5 +1,5 @@
 # メッセージは MiniMessage 形式。<prefix> は自動で使えます。変更後は /tsmp reload。
-lang-version: 3
+lang-version: 4
 prefix: "<gradient:#7dd3fc:#a78bfa>TSMP</gradient> <dark_gray>»</dark_gray> "
 
 no-permission: "<prefix><red>権限がありません。"
@@ -119,7 +119,7 @@ zone:
 
 project:
   none: "<prefix><gray>プロジェクトはまだありません。"
-  not-found: "<prefix><red>プロジェクト <name> が見つかりません。<gray>あるプロジェクト: <list> / 作成は /tsmp project start <名前>"
+  not-found: "<prefix><red>プロジェクト <name> が見つかりません。<gray>あるプロジェクト: <list> / 作成は /tsmp project create <名前>"
   all-areas: 全域(--all)
   no-range-short: 範囲なし
   ranges-count: "<count> 範囲"
@@ -147,7 +147,14 @@ project:
   range-removed: "<prefix><green>プロジェクト <project> から範囲 <no> を外しました。<gray>(残り <count> 箇所)"
   state-active: 進行中
   state-ended: 終了
+  state-created: 未開始
   list-row: " <white><name> <gray>[<state>] <area> / 開始 <since> / <people> 人"
+  exists: "<prefix><red>プロジェクト <name> は既にあります。<gray>開始は /tsmp project start <name>"
+  created: "<prefix><green>プロジェクト <name> を作成しました。<gray>(対象: <area> / まだ数えていません)"
+  created-next: "<prefix><yellow>開始する前に範囲を決めてください。<gray>/tsmp project area <name> add で範囲を足すか、全域なら /tsmp project start <name> --all"
+  created-start: "<prefix><gray>数え始めるには /tsmp project start <name>"
+  start-missing: "<prefix><red>プロジェクト <name> は作成されていません。<gray>先に /tsmp project create <name> で作成してください。<gray>あるプロジェクト: <list>"
+  start-no-range: "<prefix><red>プロジェクト <name> には数える範囲がないため開始できません。<gray>/tsmp project area <name> add で範囲を足すか、全域なら /tsmp project start <name> --all"
   started: "<prefix><green>プロジェクト <name> を開始しました。<gray>(対象: <area>)"
   resumed: "<prefix><green>プロジェクト <name> を再開しました。"
   already-active: "<prefix><red>プロジェクト <name> は既に進行中です。"
@@ -207,7 +214,7 @@ papi:
 
 spec:
   none: なし
-  no-project: "<prefix><red>項目の指定にあるプロジェクト <name> がありません。<gray>あるプロジェクト: <list> / 作成は /tsmp project start <名前>"
+  no-project: "<prefix><red>項目の指定にあるプロジェクト <name> がありません。<gray>あるプロジェクト: <list> / 作成は /tsmp project create <名前>"
   no-zone: "<prefix><red>項目の指定にあるゾーン <name> がありません。<gray>あるゾーン: <list> / 作成は /tsmp zone create <名前>"
   bad-kind: "<prefix><red>種類 <kind> は使えません。<gray>使える種類: <kinds> / 例: <example>"
   no-block: "<prefix><red>ブロック <block> が見つかりません。<gray>例: block.STONE"
@@ -223,10 +230,13 @@ usage:
     u: "/tsmp zone create <名前> [種別] [x1 y1 z1 x2 y2 z2]"
     e: "/tsmp zone create farm all"
   project:
-    u: "/tsmp project <list|start|area|info|top|report|end|reset|delete> [名前]"
-    e: "/tsmp project start seichi"
+    u: "/tsmp project <list|create|start|area|info|top|report|end|reset|delete> [名前]"
+    e: "/tsmp project create seichi"
+  project-create:
+    u: "/tsmp project create <名前> [ゾーン] [--all]"
+    e: "/tsmp project create seichi"
   project-start:
-    u: "/tsmp project start <名前> [ゾーン] [--all]"
+    u: "/tsmp project start <名前> [--all]"
     e: "/tsmp project start seichi"
   project-area:
     u: "/tsmp project area <プロジェクト> <list|add|link|remove|all> ..."
@@ -272,7 +282,7 @@ help:
     sidebar: "/tsmp sidebar [off|session|項目|all ...]"
     hud: "/tsmp hud [off|actionbar|bossbar]"
     zone: "/tsmp zone <list|info|create|...>"
-    project: "/tsmp project <list|start|end|...>"
+    project: "/tsmp project <list|create|start|end|...>"
     log: "/tsmp log <lookup|rollback|confirm|cancel|stats>"
     board: "/tsmp board <list|create|remove|...>"
     wand: "/tsmp wand"

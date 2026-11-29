@@ -488,10 +488,11 @@ final class Commands implements CommandExecutor, TabCompleter {
             case "list" -> {
                 if (!need(s, "tsmp.use")) return;
                 if (pl.projects().isEmpty()) { l().send(s, "project.none"); return; }
-                for (Project p : pl.projects()) l().send(s, "project.list-row", Lang.p("name", p.name), Lang.p("state", l().plain(p.active() ? "project.state-active" : "project.state-ended")),
+                for (Project p : pl.projects()) l().send(s, "project.list-row", Lang.p("name", p.name), Lang.p("state", l().plain(stateKey(p))),
                         Lang.p("area", scopeText(p)),
-                        Lang.p("since", pl.whenFull(p.startedAt)), Lang.p("people", pl.counters().sorted(new Metric('P', p.id, Kind.PLACE, Metric.ALL)).size()));
+                        Lang.p("since", p.created() ? "-" : pl.whenFull(p.startedAt)), Lang.p("people", pl.counters().sorted(new Metric('P', p.id, Kind.PLACE, Metric.ALL)).size()));
             }
+            case "create" -> projectCreate(s, r);
             case "start" -> projectStart(s, r);
             case "area", "range", "areas" -> projectArea(s, r);
             case "end", "stop" -> {
@@ -509,7 +510,7 @@ final class Commands implements CommandExecutor, TabCompleter {
                 if (p == null) return;
                 if (r.length < 2 || !r[1].equalsIgnoreCase("confirm")) { l().send(s, "confirm-needed", Lang.p("cmd", "/tsmp project reset " + p.name + " confirm")); return; }
                 pl.clearScope('P', p.id);
-                p.startedAt = System.currentTimeMillis();
+                if (!p.created()) p.startedAt = System.currentTimeMillis();
                 pl.putProject(p);
                 l().send(s, "project.reset", Lang.p("name", p.name));
             }
@@ -530,9 +531,10 @@ final class Commands implements CommandExecutor, TabCompleter {
                 Project p = needProject(s, r);
                 if (p == null) return;
                 long end = p.active() ? System.currentTimeMillis() : p.endedAt;
-                l().send(s, "project.info", Lang.p("name", p.name), Lang.p("state", l().plain(p.active() ? "project.state-active" : "project.state-ended")),
+                long began = p.created() ? end : p.startedAt;
+                l().send(s, "project.info", Lang.p("name", p.name), Lang.p("state", l().plain(stateKey(p))),
                         Lang.p("area", scopeText(p)),
-                        Lang.p("since", pl.whenFull(p.startedAt)), Lang.p("time", pl.dur(end - p.startedAt)));
+                        Lang.p("since", p.created() ? "-" : pl.whenFull(p.startedAt)), Lang.p("time", pl.dur(end - began)));
                 if (p.active() && !p.counting()) l().send(s, "project.no-range", Lang.p("name", p.name));
                 for (Kind k : new Kind[]{Kind.PLACE, Kind.BREAK, Kind.LEVEL}) {
                     Metric m = new Metric('P', p.id, k, Metric.ALL);
@@ -557,36 +559,61 @@ final class Commands implements CommandExecutor, TabCompleter {
         }
     }
 
-    private void projectStart(CommandSender s, String[] r) {
+    private String stateKey(Project p) {
+        return p.created() ? "project.state-created" : p.active() ? "project.state-active" : "project.state-ended";
+    }
+
+    /** /tsmp project create <名前> [ゾーン] [--all] : 作るだけ。まだ数えない。 */
+    private void projectCreate(CommandSender s, String[] r) {
         if (!need(s, "tsmp.project")) return;
-        if (r.length < 1) { usage(s, "project-start"); return; }
+        if (r.length < 1) { usage(s, "project-create"); return; }
         String name = r[0];
         boolean all = false;
         String areaArg = null;
         for (int i = 1; i < r.length; i++) {
             if (r[i].equalsIgnoreCase("--all")) all = true;
             else if (areaArg == null) areaArg = r[i];
-            else { usage(s, "project-start"); return; }
+            else { usage(s, "project-create"); return; }
         }
         if (name.startsWith("--") || !TsmpPlugin.NAME.matcher(name).matches()) { l().send(s, "bad-name"); return; }
         Project ex = pl.project(name);
-        if (ex != null) {
-            if (ex.active()) { l().send(s, "project.already-active", Lang.p("name", ex.name)); return; }
-            ex.endedAt = 0;
-            pl.putProject(ex);
-            l().send(s, "project.resumed", Lang.p("name", ex.name));
-            if (!ex.counting()) l().send(s, "project.no-range", Lang.p("name", ex.name));
-            return;
-        }
+        if (ex != null) { l().send(s, "project.exists", Lang.p("name", ex.name)); return; }
         Area link = null;
         if (areaArg != null) {
             link = pl.zone(areaArg);
             if (link == null) { l().send(s, "zone.not-found", Lang.p("name", areaArg), Lang.p("list", list(areaNames()))); return; }
         }
-        Project p = new Project(pl.newProjectId(), name, all, link == null ? new int[0] : new int[]{link.id()}, System.currentTimeMillis(), 0);
+        Project p = new Project(pl.newProjectId(), name, all, link == null ? new int[0] : new int[]{link.id()}, 0, 0);
         pl.putProject(p);
-        l().send(s, "project.started", Lang.p("name", p.name), Lang.p("area", scopeText(p)));
-        if (!p.counting()) l().send(s, "project.no-range", Lang.p("name", p.name));
+        l().send(s, "project.created", Lang.p("name", p.name), Lang.p("area", scopeText(p)));
+        if (!p.counting()) l().send(s, "project.created-next", Lang.p("name", p.name));
+        else l().send(s, "project.created-start", Lang.p("name", p.name));
+    }
+
+    /** /tsmp project start <名前> [--all] : 作成済みのプロジェクトを開始する(終了後の再開も)。 */
+    private void projectStart(CommandSender s, String[] r) {
+        if (!need(s, "tsmp.project")) return;
+        if (r.length < 1) { usage(s, "project-start"); return; }
+        String name = r[0];
+        boolean all = false;
+        for (int i = 1; i < r.length; i++) {
+            if (r[i].equalsIgnoreCase("--all")) all = true;
+            else { usage(s, "project-start"); return; }
+        }
+        Project ex = name.startsWith("--") ? null : pl.project(name);
+        if (ex == null) {
+            l().send(s, "project.start-missing", Lang.p("name", name), Lang.p("list", list(projectNames())));
+            return;
+        }
+        if (ex.active()) { l().send(s, "project.already-active", Lang.p("name", ex.name)); return; }
+        if (!all && !ex.all && ex.areaIds.length == 0) { l().send(s, "project.start-no-range", Lang.p("name", ex.name)); return; }
+        if (all && !ex.all) ex.all = true;
+        boolean resume = !ex.created();
+        if (!resume) ex.startedAt = System.currentTimeMillis();
+        ex.endedAt = 0;
+        pl.putProject(ex);
+        if (resume) l().send(s, "project.resumed", Lang.p("name", ex.name));
+        else l().send(s, "project.started", Lang.p("name", ex.name), Lang.p("area", scopeText(ex)));
     }
 
     /** /tsmp project area <プロジェクト> <add|link|remove|list|all> ... */
@@ -599,7 +626,7 @@ final class Commands implements CommandExecutor, TabCompleter {
         boolean edit = !sub.equals("list");
         if (!need(s, edit ? "tsmp.project" : "tsmp.use")) return;
         if (edit && !List.of("add", "link", "remove", "delete", "all").contains(sub)) { usage(s, "project-area"); return; }
-        if (edit && !p.active()) { l().send(s, "project.ended-edit", Lang.p("name", p.name)); return; }
+        if (edit && p.endedAt != 0) { l().send(s, "project.ended-edit", Lang.p("name", p.name)); return; }
         switch (sub) {
             case "list" -> {
                 var rs = pl.rangesOf(p);
@@ -1128,24 +1155,24 @@ final class Commands implements CommandExecutor, TabCompleter {
         if (n == 1) {
             List<String> l = new ArrayList<>();
             if (can(s, "tsmp.use")) l.addAll(List.of("list", "info", "top", "report"));
-            if (edit) l.addAll(List.of("start", "area", "end", "reset", "delete"));
+            if (edit) l.addAll(List.of("create", "start", "area", "end", "reset", "delete"));
             return f(l, cur);
         }
         String sub = a[1].toLowerCase(Locale.ROOT);
-        boolean write = List.of("start", "area", "range", "areas", "end", "stop", "reset", "delete", "remove").contains(sub);
+        boolean write = List.of("create", "start", "area", "range", "areas", "end", "stop", "reset", "delete", "remove").contains(sub);
         if (write ? !edit : !can(s, "tsmp.use")) return List.of();
         switch (sub) {
-            case "start" -> {
-                if (n == 2) {
-                    List<String> l = new ArrayList<>(projectNames());
-                    l.add("<新しい名前>");
-                    return f(l, cur);
-                }
+            case "create" -> {
+                if (n == 2) return f(List.of("<新しい名前>"), cur);
                 List<String> l = new ArrayList<>();
                 if (!List.of(a).contains("--all")) l.add("--all");
                 boolean linked = a.length > 3 && Arrays.stream(a, 3, a.length - 1).anyMatch(x -> !x.startsWith("--"));
                 if (!linked) l.addAll(standingNames());
                 return f(l, cur);
+            }
+            case "start" -> {
+                if (n == 2) return f(pl.projects().stream().filter(x -> !x.active()).map(x -> x.name).toList(), cur);
+                return n == 3 ? f(List.of("--all"), cur) : List.of();
             }
             case "area", "range", "areas" -> { return tabProjectArea(s, a, n, cur); }
             case "top" -> {

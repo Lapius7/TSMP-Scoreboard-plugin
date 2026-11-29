@@ -11,8 +11,8 @@ final class Project {
     final String name;
     volatile boolean all;
     volatile int[] areaIds = new int[0];
-    volatile long startedAt;
-    volatile long endedAt; // 0 = 進行中
+    volatile long startedAt; // 0 = 作成のみで未開始
+    volatile long endedAt; // 0 = 終了していない
 
     Project(int id, String name, boolean all, int[] areaIds, long startedAt, long endedAt) {
         this.id = id;
@@ -23,7 +23,10 @@ final class Project {
         this.endedAt = endedAt;
     }
 
-    boolean active() { return endedAt == 0; }
+    /** 作成だけして、まだ開始していない。 */
+    boolean created() { return startedAt == 0 && endedAt == 0; }
+
+    boolean active() { return startedAt != 0 && endedAt == 0; }
 
     /** 進行中で、数える範囲が定まっている。 */
     boolean counting() { return active() && (all || areaIds.length > 0); }
