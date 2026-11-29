@@ -245,14 +245,8 @@ final class Sidebar implements Listener {
             if (prog) {
                 String nm;
                 Progress.Info pi;
-                if (pa != null) { nm = pa.name(); pi = pl.progress().info(pa); }
-                else {
-                    long d = 0, t = 0;
-                    for (Area ra : pl.rangesOf(prj)) { Progress.Info x = pl.progress().info(ra); d += x.done(); t += ra.volume(); }
-                    t = Math.max(1, t);
-                    nm = prj.name;
-                    pi = new Progress.Info(d, t, Math.min(100.0, d * 100.0 / t));
-                }
+                nm = pa != null ? pa.name() : prj.name;
+                pi = pl.progress().forMetric(m, pa, prj);
                 lines.add(l.get("sidebar.progress", Lang.p("area", nm), Lang.p("pct", String.format("%.1f", pi.pct())),
                         Lang.p("remaining", pl.value(Kind.PLACE, pi.remaining()))));
             }

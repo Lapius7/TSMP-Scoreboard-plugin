@@ -537,20 +537,56 @@ public final class TsmpPlugin extends JavaPlugin {
     }
 
     /** 全項目の補完候補。 */
-    List<String> specCandidates() {
+    private volatile List<String> allBlocks;
+
+    /** 設置できるブロックの全種類(大文字、名前順)。最初に1回だけ作る。 */
+    List<String> allBlocks() {
+        List<String> r = allBlocks;
+        if (r == null) {
+            java.util.TreeSet<String> s = new java.util.TreeSet<>();
+            for (org.bukkit.Material m : org.bukkit.Material.values())
+                if (m.isBlock() && !m.isLegacy() && !m.isAir()) s.add(m.name());
+            s.addAll(counters.knownBlocks());
+            allBlocks = r = List.copyOf(s);
+        }
+        return r;
+    }
+
+    private static final java.util.regex.Pattern BLOCK_TAIL = java.util.regex.Pattern.compile(
+            "^((?:block|placed)\\.|(?:zone|project)\\.[^.]+\\.(?:break|place)\\.)(.*)$", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /**
+     * 項目指定の補完候補。入力済みの文字(cur)を見て作る。
+     * 「block.」「zone.名.break.」などの後ろは全ブロック名、それ以外は項目の種類・ゾーン・プロジェクトの一覧。
+     */
+    List<String> specTab(String cur) {
+        var m = BLOCK_TAIL.matcher(cur);
+        if (m.matches()) {
+            String head = m.group(1), pre = m.group(2).toUpperCase(Locale.ROOT);
+            List<String> starts = new ArrayList<>(), has = new ArrayList<>();
+            for (String b : allBlocks()) {
+                if (b.startsWith(pre)) starts.add(head + b);
+                else if (!pre.isEmpty() && b.contains(pre)) has.add(head + b);
+            }
+            starts.addAll(has);
+            return starts.size() > 50 ? new ArrayList<>(starts.subList(0, 50)) : starts;
+        }
+        return specStems();
+    }
+
+    /** ブロック名を除いた候補(種類・ゾーン・プロジェクトごとの項目)。 */
+    List<String> specStems() {
         List<String> l = new ArrayList<>();
         for (Kind k : Kind.values()) l.add(k.key);
         l.add("mined");
         l.add("placed");
-        for (String b : counters.knownBlocks()) l.add("block." + b);
-        List<String> blocks = counters.knownBlocks().stream().sorted().toList();
+        l.add("block.");
+        l.add("placed.");
         for (Area a : zones()) {
             for (Kind k : Kind.values()) l.add("zone." + a.name() + "." + k.key);
-            if (a.owner() == 0) for (String b : blocks) { l.add("zone." + a.name() + ".break." + b); l.add("zone." + a.name() + ".place." + b); }
         }
         for (Project p : projects.values()) {
             for (Kind k : Kind.values()) l.add("project." + p.name + "." + k.key);
-            for (String b : blocks) { l.add("project." + p.name + ".break." + b); l.add("project." + p.name + ".place." + b); }
         }
         return l;
     }

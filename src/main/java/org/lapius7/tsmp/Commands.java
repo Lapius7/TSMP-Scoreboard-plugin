@@ -1252,11 +1252,11 @@ final class Commands implements CommandExecutor, TabCompleter {
             case "me", "stats" -> { return n == 1 && can(s, "tsmp.use") ? f(pl.knownNames(), cur) : List.of(); }
             case "top" -> {
                 if (!can(s, "tsmp.use")) return List.of();
-                return n == 1 ? f(pl.specCandidates(), cur) : n == 2 ? f(PAGES, cur) : List.of();
+                return n == 1 ? f(pl.specTab(cur), cur) : n == 2 ? f(PAGES, cur) : List.of();
             }
             case "block" -> {
                 if (!can(s, "tsmp.use")) return List.of();
-                if (n == 1) return f(pl.counters().knownBlocks().stream().map(String::toLowerCase).toList(), cur);
+                if (n == 1) return f(pl.allBlocks().stream().map(x -> x.toLowerCase(Locale.ROOT)).toList(), cur);
                 return n == 2 ? f(List.of("mined", "placed"), cur) : List.of();
             }
             case "session" -> { return n == 1 && can(s, "tsmp.use") ? f(List.of("reset"), cur) : List.of(); }
@@ -1290,7 +1290,7 @@ final class Commands implements CommandExecutor, TabCompleter {
             case "export" -> {
                 if (n != 1 || !can(s, "tsmp.export")) return List.of();
                 List<String> l = new ArrayList<>(List.of("all"));
-                l.addAll(pl.specCandidates());
+                l.addAll(pl.specTab(cur));
                 return f(l, cur);
             }
             default -> { return List.of(); }
@@ -1479,8 +1479,15 @@ final class Commands implements CommandExecutor, TabCompleter {
         int i = cur.lastIndexOf(',');
         String head = i < 0 ? "" : cur.substring(0, i + 1), tail = i < 0 ? cur : cur.substring(i + 1);
         List<String> out = new ArrayList<>();
-        for (String c : f(pl.specCandidates(), tail)) out.add(head + c);
+        for (String c : f(pl.specTab(tail), tail)) out.add(head + c);
         return out;
+    }
+
+    private List<String> idx(Edit.Target t) {
+        int m = t == Edit.Target.BOARD ? 20 : t == Edit.Target.SIDEBAR ? 14 : 1;
+        List<String> l = new ArrayList<>();
+        for (int i = 1; i <= m; i++) l.add(String.valueOf(i));
+        return l;
     }
 
     private List<String> tabEdit(Edit.Target t, String[] a, int from, int n, String cur) {
@@ -1495,7 +1502,9 @@ final class Commands implements CommandExecutor, TabCompleter {
             case "interval" -> { return k == 1 ? f(List.of("0", "5", "10", "30"), cur) : List.of(); }
             case "scale" -> { return k == 1 ? f(List.of("0.5", "1", "1.5", "2"), cur) : List.of(); }
             case "bg" -> { return k == 1 ? f(List.of("0", "110", "255"), cur) : List.of(); }
-            case "title", "label" -> { return List.of(); }
+            case "remove", "label" -> { return k == 1 ? f(idx(t), cur) : List.of(); }
+            case "move" -> { return k <= 2 ? f(idx(t), cur) : List.of(); }
+            case "title" -> { return List.of(); }
             default -> { return List.of(); }
         }
     }
