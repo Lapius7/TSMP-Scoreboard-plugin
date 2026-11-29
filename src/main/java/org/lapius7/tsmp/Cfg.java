@@ -29,6 +29,9 @@ final class Cfg {
     final int sidebarRows;
     final int sidebarInterval;
     final String sidebarDefault;
+    final boolean sidebarAllPersist;
+    final boolean sidebarAllHide;
+    final boolean sidebarAllAnnounce;
     final Map<String, AreaType> types = new HashMap<>();
     final boolean logEnabled;
     final int logRetentionDays;
@@ -36,7 +39,6 @@ final class Cfg {
     final int rollbackMax;
     final int rollbackPerTick;
     final long projectIdleMs;
-    final long etaWindowMs;
     final boolean boardsEnabled;
     final int boardsInterval;
     final String hudDefault;
@@ -68,13 +70,15 @@ final class Cfg {
         sidebarRows = Math.max(1, Math.min(14, c.getInt("sidebar.rows", 10)));
         sidebarInterval = Math.max(5, c.getInt("sidebar.interval-ticks", 20));
         sidebarDefault = c.getString("sidebar.default", "off");
+        sidebarAllPersist = c.getBoolean("sidebar.all.persist", true);
+        sidebarAllHide = c.getBoolean("sidebar.all.allow-personal-hide", true);
+        sidebarAllAnnounce = c.getBoolean("sidebar.all.announce", true);
         logEnabled = c.getBoolean("log.enabled", true);
         logRetentionDays = c.getInt("log.retention-days", 14);
         logMaxRows = c.getLong("log.max-rows", 2_000_000L);
         rollbackMax = Math.max(1, c.getInt("rollback.max-blocks", 20000));
         rollbackPerTick = Math.max(1, c.getInt("rollback.blocks-per-tick", 200));
         projectIdleMs = Math.max(5, c.getInt("project.idle-seconds", 120)) * 1000L;
-        etaWindowMs = Math.max(30, c.getInt("progress.eta-window-seconds", 300)) * 1000L;
         boardsEnabled = c.getBoolean("boards.enabled", true);
         boardsInterval = Math.max(1, c.getInt("boards.interval-seconds", 5));
         hudDefault = c.getString("hud.default", "off");

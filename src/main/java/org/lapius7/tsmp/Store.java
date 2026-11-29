@@ -19,7 +19,7 @@ import java.util.logging.Logger;
 
 /** SQLite 保存。起動時の読み込み以外の I/O は専用の単一スレッドで直列に実行する(メインスレッドでは触らない)。 */
 final class Store {
-    static final int SCHEMA = 1;
+    static final int SCHEMA = 2;
 
     interface Job { void run(Connection c) throws SQLException; }
 
@@ -78,6 +78,16 @@ final class Store {
                 s.execute("CREATE INDEX IF NOT EXISTS idx_log_uuid ON blocklog(uuid, ts)");
                 s.execute("CREATE INDEX IF NOT EXISTS idx_log_pos ON blocklog(world, x, z)");
             }
+            if (v < 2) {
+                // v0.2.0: プロジェクトを親にする。範囲はエリアをひも付ける(owner = 所有プロジェクト、0 = 常設)。
+                s.execute("ALTER TABLE areas ADD COLUMN owner INTEGER NOT NULL DEFAULT 0");
+                s.execute("ALTER TABLE projects ADD COLUMN all_areas INTEGER NOT NULL DEFAULT 0");
+                s.execute("CREATE TABLE IF NOT EXISTS project_areas(project_id INTEGER NOT NULL, area_id INTEGER NOT NULL,"
+                        + " PRIMARY KEY(project_id, area_id)) WITHOUT ROWID");
+                // v0.1.0 の area_id=0(全域)は all=1 に、area_id!=0 はそのエリアを範囲としてつなぐ。
+                s.execute("UPDATE projects SET all_areas=1 WHERE area_id=0");
+                s.execute("INSERT OR IGNORE INTO project_areas(project_id, area_id) SELECT id, area_id FROM projects WHERE area_id<>0");
+            }
             s.execute("INSERT INTO meta(k,v) VALUES('schema','" + SCHEMA + "') ON CONFLICT(k) DO UPDATE SET v=excluded.v");
             c.commit();
         } catch (SQLException e) {
@@ -119,21 +129,52 @@ final class Store {
     List<Area> loadAreas() throws SQLException {
         List<Area> l = new ArrayList<>();
         try (Statement s = c.createStatement();
-             ResultSet r = s.executeQuery("SELECT id,name,world,x1,y1,z1,x2,y2,z2,type,created_by,created_at FROM areas ORDER BY id")) {
+             ResultSet r = s.executeQuery("SELECT id,name,world,x1,y1,z1,x2,y2,z2,type,created_by,created_at,owner FROM areas ORDER BY id")) {
             while (r.next())
                 l.add(Area.of(r.getInt(1), r.getString(2), r.getString(3), r.getInt(4), r.getInt(5), r.getInt(6),
-                        r.getInt(7), r.getInt(8), r.getInt(9), r.getString(10), r.getString(11), r.getLong(12)));
+                        r.getInt(7), r.getInt(8), r.getInt(9), r.getString(10), r.getString(11), r.getLong(12), r.getInt(13)));
         }
         return l;
     }
 
     List<Project> loadProjects() throws SQLException {
+        Map<Integer, List<Integer>> links = new HashMap<>();
+        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("SELECT project_id,area_id FROM project_areas ORDER BY project_id,area_id")) {
+            while (r.next()) links.computeIfAbsent(r.getInt(1), k -> new ArrayList<>()).add(r.getInt(2));
+        }
         List<Project> l = new ArrayList<>();
         try (Statement s = c.createStatement();
-             ResultSet r = s.executeQuery("SELECT id,name,area_id,started_at,ended_at FROM projects ORDER BY id")) {
-            while (r.next()) l.add(new Project(r.getInt(1), r.getString(2), r.getInt(3), r.getLong(4), r.getLong(5)));
+             ResultSet r = s.executeQuery("SELECT id,name,all_areas,started_at,ended_at FROM projects ORDER BY id")) {
+            while (r.next()) {
+                int[] ids = links.getOrDefault(r.getInt(1), List.of()).stream().mapToInt(Integer::intValue).toArray();
+                l.add(new Project(r.getInt(1), r.getString(2), r.getInt(3) != 0, ids, r.getLong(4), r.getLong(5)));
+            }
         }
         return l;
+    }
+
+    String loadMeta(String k) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT v FROM meta WHERE k=?")) {
+            ps.setString(1, k);
+            try (ResultSet r = ps.executeQuery()) { return r.next() ? r.getString(1) : null; }
+        }
+    }
+
+    void saveMeta(String k, String v) {
+        submit(con -> {
+            if (v == null) {
+                try (PreparedStatement ps = con.prepareStatement("DELETE FROM meta WHERE k=?")) {
+                    ps.setString(1, k);
+                    ps.executeUpdate();
+                }
+            } else {
+                try (PreparedStatement ps = con.prepareStatement("INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v")) {
+                    ps.setString(1, k);
+                    ps.setString(2, v);
+                    ps.executeUpdate();
+                }
+            }
+        });
     }
 
     List<Boards.Board> loadBoards() throws SQLException {
@@ -266,7 +307,7 @@ final class Store {
     void saveArea(Area a) {
         submit(con -> {
             try (PreparedStatement ps = con.prepareStatement(
-                    "INSERT OR REPLACE INTO areas(id,name,world,x1,y1,z1,x2,y2,z2,type,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")) {
+                    "INSERT OR REPLACE INTO areas(id,name,world,x1,y1,z1,x2,y2,z2,type,created_by,created_at,owner) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
                 ps.setInt(1, a.id());
                 ps.setString(2, a.name());
                 ps.setString(3, a.world());
@@ -275,6 +316,7 @@ final class Store {
                 ps.setString(10, a.type());
                 ps.setString(11, a.createdBy());
                 ps.setLong(12, a.createdAt());
+                ps.setInt(13, a.owner());
                 ps.executeUpdate();
             }
         });
@@ -287,6 +329,12 @@ final class Store {
                 ps.executeUpdate();
             }
             deleteCounters(con, scope, id);
+            if (scope == 'P') {
+                try (PreparedStatement ps = con.prepareStatement("DELETE FROM project_areas WHERE project_id=?")) {
+                    ps.setInt(1, id);
+                    ps.executeUpdate();
+                }
+            }
         });
     }
 
@@ -301,16 +349,29 @@ final class Store {
     }
 
     void saveProject(Project p) {
-        long a = p.areaId, s = p.startedAt, e = p.endedAt;
+        boolean all = p.all;
+        int[] ids = p.areaIds;
+        long s = p.startedAt, e = p.endedAt;
         submit(con -> {
             try (PreparedStatement ps = con.prepareStatement(
-                    "INSERT OR REPLACE INTO projects(id,name,area_id,started_at,ended_at) VALUES(?,?,?,?,?)")) {
+                    "INSERT OR REPLACE INTO projects(id,name,area_id,started_at,ended_at,all_areas) VALUES(?,?,0,?,?,?)")) {
                 ps.setInt(1, p.id);
                 ps.setString(2, p.name);
-                ps.setLong(3, a);
-                ps.setLong(4, s);
-                ps.setLong(5, e);
+                ps.setLong(3, s);
+                ps.setLong(4, e);
+                ps.setInt(5, all ? 1 : 0);
                 ps.executeUpdate();
+            }
+            try (PreparedStatement ps = con.prepareStatement("DELETE FROM project_areas WHERE project_id=?")) {
+                ps.setInt(1, p.id);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = con.prepareStatement("INSERT OR IGNORE INTO project_areas(project_id,area_id) VALUES(?,?)")) {
+                for (int a : ids) {
+                    ps.setInt(1, p.id);
+                    ps.setInt(2, a);
+                    ps.executeUpdate();
+                }
             }
         });
     }

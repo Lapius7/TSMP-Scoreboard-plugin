@@ -24,7 +24,15 @@ final class Lang {
         if (!f.exists()) plugin.saveResource("lang.yml", false);
         y = YamlConfiguration.loadConfiguration(f);
         var in = plugin.getResource("lang.yml");
-        if (in != null) y.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
+        if (in != null) {
+            YamlConfiguration def = YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
+            y.setDefaults(def);
+            // 0.1.0 の lang.yml に残る、廃止した残り時間(<eta>)を含む文面は既定値に戻す。
+            for (String k : y.getKeys(true)) {
+                String v = y.isString(k) ? y.getString(k) : null;
+                if (v != null && v.contains("<eta>")) y.set(k, def.get(k));
+            }
+        }
     }
 
     String raw(String key) {

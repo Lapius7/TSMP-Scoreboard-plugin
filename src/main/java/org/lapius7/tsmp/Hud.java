@@ -104,8 +104,7 @@ final class Hud implements Listener {
         if (a != null) {
             Progress.Info pi = pl.progress().info(a);
             Component seg = l.get("hud.area", Lang.p("area", a.name()), Lang.p("remaining", pl.value(Kind.PLACE, pi.remaining())),
-                    Lang.p("pct", String.format("%.1f", pi.pct())),
-                    Lang.p("eta", pi.etaMs() < 0 ? l.plain("fmt.unknown") : pl.dur(pi.etaMs())));
+                    Lang.p("pct", String.format("%.1f", pi.pct())));
             out = out == null ? seg : out.append(l.get("hud.sep")).append(seg);
         }
         return out;

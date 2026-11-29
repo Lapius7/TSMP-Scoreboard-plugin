@@ -2,18 +2,18 @@ package org.lapius7.tsmp;
 
 /** 名前付きの範囲(AABB)。座標は min ≤ max に正規化済み。 */
 record Area(int id, String name, String world, int x1, int y1, int z1, int x2, int y2, int z2,
-            String type, String createdBy, long createdAt) {
+            String type, String createdBy, long createdAt, int owner) {
 
     static Area of(int id, String name, String world, int ax, int ay, int az, int bx, int by, int bz,
-                   String type, String by_, long at) {
+                   String type, String by_, long at, int owner) {
         return new Area(id, name, world, Math.min(ax, bx), Math.min(ay, by), Math.min(az, bz),
-                Math.max(ax, bx), Math.max(ay, by), Math.max(az, bz), type, by_, at);
+                Math.max(ax, bx), Math.max(ay, by), Math.max(az, bz), type, by_, at, owner);
     }
 
-    Area withType(String t) { return new Area(id, name, world, x1, y1, z1, x2, y2, z2, t, createdBy, createdAt); }
+    Area withType(String t) { return new Area(id, name, world, x1, y1, z1, x2, y2, z2, t, createdBy, createdAt, owner); }
 
     Area withBounds(String w, int ax, int ay, int az, int bx, int by, int bz) {
-        return of(id, name, w, ax, ay, az, bx, by, bz, type, createdBy, createdAt);
+        return of(id, name, w, ax, ay, az, bx, by, bz, type, createdBy, createdAt, owner);
     }
 
     boolean contains(int x, int y, int z) {

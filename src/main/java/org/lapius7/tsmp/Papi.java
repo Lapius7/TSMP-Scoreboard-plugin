@@ -45,13 +45,12 @@ final class Papi extends PlaceholderExpansion {
             Spec s = pl.resolve(params.substring(6));
             return s == null ? null : s.label();
         }
-        if (lp.startsWith("progress_") || lp.startsWith("remaining_") || lp.startsWith("eta_")) {
+        if (lp.startsWith("progress_") || lp.startsWith("remaining_")) {
             Area a = pl.area(params.substring(params.indexOf('_') + 1));
             if (a == null) return null;
             Progress.Info i = pl.progress().info(a);
             if (lp.startsWith("progress_")) return String.format(Locale.ROOT, "%.1f", i.pct());
-            if (lp.startsWith("remaining_")) return pl.value(Kind.PLACE, i.remaining());
-            return i.etaMs() < 0 ? pl.lang().plain("fmt.unknown") : pl.dur(i.etaMs());
+            return pl.value(Kind.PLACE, i.remaining());
         }
         switch (lp) {
             case "area" -> {

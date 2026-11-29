@@ -42,7 +42,6 @@ public final class TsmpPlugin extends JavaPlugin {
     private Hud hud;
     private Boards boards;
     private Rollback rollback;
-    private org.bukkit.scheduler.BukkitTask sampleTask;
     private Object papi;
     private org.bukkit.scheduler.BukkitTask flushTask;
 
@@ -63,6 +62,7 @@ public final class TsmpPlugin extends JavaPlugin {
             areas = List.copyOf(al);
             for (Area a : al) nextArea.accumulateAndGet(a.id() + 1, Math::max);
             for (Project p : store.loadProjects()) {
+                p.areaIds = java.util.Arrays.stream(p.areaIds).filter(id -> al.stream().anyMatch(a -> a.id() == id)).toArray();
                 projects.put(p.name.toLowerCase(Locale.ROOT), p);
                 nextProject.accumulateAndGet(p.id + 1, Math::max);
             }
@@ -97,7 +97,6 @@ public final class TsmpPlugin extends JavaPlugin {
         boards.start();
         startFlush();
         blockLog.prune(cfg.logRetentionDays, cfg.logMaxRows);
-        sampleTask = Bukkit.getScheduler().runTaskTimerAsynchronously(this, progress::sample, 200L, 200L);
 
         if (getServer().getPluginManager().getPlugin("PlaceholderAPI") != null) {
             try {
@@ -115,7 +114,6 @@ public final class TsmpPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (flushTask != null) flushTask.cancel();
-        if (sampleTask != null) sampleTask.cancel();
         if (sidebar != null) sidebar.stop();
         if (hud != null) hud.stop();
         if (boards != null) boards.stop();
@@ -180,7 +178,7 @@ public final class TsmpPlugin extends JavaPlugin {
     private void rebuild() {
         areaIdx = new AreaIndex(areas);
         List<Project> l = new ArrayList<>();
-        for (Project p : projects.values()) if (p.active()) l.add(p);
+        for (Project p : projects.values()) if (p.counting()) l.add(p);
         active = l.toArray(new Project[0]);
     }
 
@@ -197,21 +195,24 @@ public final class TsmpPlugin extends JavaPlugin {
         rebuild();
     }
 
-    void removeArea(Area a) {
+    /** エリアを消す。ひも付いていたプロジェクトからは外す(外れたプロジェクトを返す)。 */
+    List<Project> removeArea(Area a) {
         List<Area> l = new ArrayList<>(areas);
         l.removeIf(x -> x.id() == a.id());
         areas = List.copyOf(l);
         counters.removeScope('A', a.id());
         store.deleteScope("areas", a.id(), 'A');
-        // このエリアに紐づくプロジェクトは全域扱いに戻さず、終了させる(誤集計を避ける)
+        List<Project> detached = new ArrayList<>();
         for (Project p : projects.values()) {
-            if (p.areaId == a.id() && p.active()) {
-                p.endedAt = System.currentTimeMillis();
+            if (p.has(a.id())) {
+                p.removeArea(a.id());
                 store.saveProject(p);
+                detached.add(p);
             }
         }
         rebuild();
         rankCache.clear();
+        return detached;
     }
 
     void putProject(Project p) {
@@ -220,12 +221,37 @@ public final class TsmpPlugin extends JavaPlugin {
         rebuild();
     }
 
+    /** プロジェクトと、それが持つ範囲(owner)を消す。 */
     void removeProject(Project p) {
         projects.remove(p.name.toLowerCase(Locale.ROOT));
         counters.removeScope('P', p.id);
         store.deleteScope("projects", p.id, 'P');
+        for (Area a : new ArrayList<>(areas)) {
+            if (a.owner() != p.id) continue;
+            List<Area> l = new ArrayList<>(areas);
+            l.removeIf(x -> x.id() == a.id());
+            areas = List.copyOf(l);
+            counters.removeScope('A', a.id());
+            store.deleteScope("areas", a.id(), 'A');
+        }
         rebuild();
         rankCache.clear();
+    }
+
+    /** プロジェクトの範囲(所有・ひも付けの両方)。 */
+    List<Area> rangesOf(Project p) {
+        List<Area> l = new ArrayList<>();
+        for (int id : p.areaIds) { Area a = areaById(id); if (a != null) l.add(a); }
+        return l;
+    }
+
+    /** 新しい範囲の名前: <プロジェクト>-<番号>(既存と重ならない最小の番号)。 */
+    String newRangeName(Project p) {
+        for (int i = 1; ; i++) {
+            String n = p.name + "-" + i;
+            if (area(n) == null && NAME.matcher(n).matches()) return n;
+            if (i > 999) return p.name + "-" + System.currentTimeMillis();
+        }
     }
 
     void clearScope(char scope, int sid) {
@@ -248,30 +274,28 @@ public final class TsmpPlugin extends JavaPlugin {
         Area[] as = areaIdx.at(world, x, y, z);
         for (Area a : as) {
             AreaType t = cf.type(a.type());
-            addScoped('A', a.id(), t, kind, lvl, u, d, timed, now, cf);
+            addScoped('A', a.id(), t.counts(kind), t.counts(Kind.LEVEL), kind, lvl, u, d, timed, now, cf);
         }
+        // プロジェクトは、当たった範囲が複数あっても 1 回だけ加算する(二重に数えない)。
         for (Project p : active) {
-            AreaType t = null;
-            if (p.areaId != 0) {
-                Area pa = null;
-                for (Area a : as) if (a.id() == p.areaId) { pa = a; break; }
-                if (pa == null) continue;
-                t = cf.type(pa.type());
+            boolean hit = p.all, main = p.all, lv = p.all;
+            if (!p.all) {
+                for (Area a : as) {
+                    if (!p.has(a.id())) continue;
+                    AreaType t = cf.type(a.type());
+                    hit = true;
+                    main |= t.counts(kind);
+                    lv |= t.counts(Kind.LEVEL);
+                }
             }
-            addScoped('P', p.id, t, kind, lvl, u, d, timed, now, cf);
+            if (hit) addScoped('P', p.id, main, lv, kind, lvl, u, d, timed, now, cf);
         }
     }
 
-    private void addScoped(char scope, int id, AreaType t, Kind kind, boolean lvl, UUID u, long d, boolean timed, long now, Cfg cf) {
-        boolean main = t == null || t.counts(kind);
+    private void addScoped(char scope, int id, boolean main, boolean lvlOk, Kind kind, boolean lvl, UUID u, long d, boolean timed, long now, Cfg cf) {
         if (main) counters.add(new Metric(scope, id, kind, Metric.ALL), u, d);
-        if (lvl && (t == null || t.counts(Kind.LEVEL))) counters.add(new Metric(scope, id, Kind.LEVEL, Metric.ALL), u, d);
+        if (lvl && lvlOk) counters.add(new Metric(scope, id, Kind.LEVEL, Metric.ALL), u, d);
         if (timed && main) counters.touch(new Metric(scope, id, Kind.TIME, Metric.ALL), u, now, cf.projectIdleMs);
-    }
-
-    private static boolean contains(Area[] as, int id) {
-        for (Area a : as) if (a.id() == id) return true;
-        return false;
     }
 
     /** /fill のような範囲の変更。エリアとの重なりの体積だけ加算する(概算)。 */
@@ -284,9 +308,18 @@ public final class TsmpPlugin extends JavaPlugin {
             if (o <= 0) continue;
             if (!cfg.type(a.type()).counts(kind)) continue;
             counters.add(new Metric('A', a.id(), kind, Metric.ALL), u, o);
-            for (Project p : active) if (p.areaId == a.id()) counters.add(new Metric('P', p.id, kind, Metric.ALL), u, o);
         }
-        for (Project p : active) if (p.areaId == 0) counters.add(new Metric('P', p.id, kind, Metric.ALL), u, volume);
+        // 同じプロジェクトの範囲は重ならない(追加時に拒否する)ので、重なりの体積をそのまま足せる。
+        for (Project p : active) {
+            if (p.all) { counters.add(new Metric('P', p.id, kind, Metric.ALL), u, volume); continue; }
+            long o = 0;
+            for (int id : p.areaIds) {
+                Area a = areaById(id);
+                if (a == null || !a.world().equals(world) || !cfg.type(a.type()).counts(kind)) continue;
+                o += Math.max(0, a.overlap(ax, ay, az, bx, by, bz));
+            }
+            if (o > 0) counters.add(new Metric('P', p.id, kind, Metric.ALL), u, o);
+        }
     }
 
     // ---- プレイヤー名 ----
@@ -402,6 +435,51 @@ public final class TsmpPlugin extends JavaPlugin {
                 return null;
             }
         }
+    }
+
+    /** いま実在する項目の例(固定の例だけにしない)。 */
+    String specExamples() {
+        List<String> l = new ArrayList<>(List.of("mined", "placed", "level", "block.STONE"));
+        int n = 0;
+        for (Project p : projects.values()) { if (n++ >= 2) break; l.add("project." + p.name + ".place"); }
+        n = 0;
+        for (Area a : areas) { if (a.owner() == 0 && n++ < 2) l.add("area." + a.name() + ".break"); }
+        return String.join(", ", l);
+    }
+
+    /** 項目を解釈できないとき、理由に応じた案内を送る(spec を取る全コマンドで共通)。 */
+    void badSpec(org.bukkit.command.CommandSender to, String text) {
+        String t = text == null ? "" : text.trim();
+        String[] parts = t.split("\\.", -1);
+        String head = parts[0].toLowerCase(Locale.ROOT);
+        String kinds = String.join(", ", java.util.Arrays.stream(Kind.values()).map(k -> k.key).toList());
+        if (head.equals("project") && parts.length >= 2 && !parts[1].isEmpty()) {
+            Project pr = project(parts[1]);
+            if (pr == null) {
+                String list = projects.isEmpty() ? lang.plain("spec.none") : String.join(", ", projects.values().stream().map(x -> x.name).sorted().toList());
+                lang.send(to, "spec.no-project", Lang.p("name", parts[1]), Lang.p("list", list));
+            } else {
+                lang.send(to, "spec.bad-kind", Lang.p("kind", parts.length > 2 ? parts[2] : "-"), Lang.p("kinds", kinds),
+                        Lang.p("example", "project." + pr.name + ".place"));
+            }
+            return;
+        }
+        if (head.equals("area") && parts.length >= 2 && !parts[1].isEmpty()) {
+            Area ar = area(parts[1]);
+            if (ar == null) {
+                String list = areas.isEmpty() ? lang.plain("spec.none") : String.join(", ", areas.stream().map(Area::name).sorted().toList());
+                lang.send(to, "spec.no-area", Lang.p("name", parts[1]), Lang.p("list", list));
+            } else {
+                lang.send(to, "spec.bad-kind", Lang.p("kind", parts.length > 2 ? parts[2] : "-"), Lang.p("kinds", kinds),
+                        Lang.p("example", "area." + ar.name() + ".place"));
+            }
+            return;
+        }
+        if ((head.equals("block") || head.equals("mined") || head.equals("placed")) && parts.length >= 2) {
+            lang.send(to, "spec.no-block", Lang.p("block", String.join(".", java.util.Arrays.copyOfRange(parts, 1, parts.length))));
+            return;
+        }
+        lang.send(to, "spec.bad", Lang.p("spec", t.isEmpty() ? "-" : t), Lang.p("examples", specExamples()));
     }
 
     /** 全項目の補完候補。 */

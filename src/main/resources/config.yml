@@ -34,6 +34,10 @@ sidebar:
   default: "off"           # off / session / 項目(例 mined)
   rows: 10
   interval-ticks: 20
+  all:                     # /tsmp sidebar all(全員に表示)
+    persist: true          # 再起動後も続ける
+    allow-personal-hide: true  # 各自が /tsmp sidebar off で隠せる
+    announce: true         # 開始・終了を全員に知らせる(実行者名つき)
 
 # エリアの種別。count=数える操作(place/break/level/move)、progress=進捗の基準
 area-types:
@@ -55,7 +59,6 @@ area-types:
     progress: break
 
 progress:
-  eta-window-seconds: 300  # 残り時間は直近この秒数の速さで見積もる
 
 project:
   idle-seconds: 120        # これ以上操作が空いたら活動時間に加えない

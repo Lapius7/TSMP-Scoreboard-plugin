@@ -33,10 +33,79 @@ final class Sidebar implements Listener {
     private final Map<UUID, View> views = new HashMap<>();
     private org.bukkit.scheduler.BukkitTask task;
 
+    /** 全員向けサイドバー。id は開始時刻(個人の「隠す」はこの id に紐づく)。 */
+    record Broadcast(long id, String spec, String title, int rows, String world, String area, String by) {
+        String encode() {
+            return String.join("\t", Long.toString(id), spec, nz(title), Integer.toString(rows), nz(world), nz(area), nz(by));
+        }
+
+        static Broadcast decode(String t) {
+            if (t == null) return null;
+            String[] p = t.split("\t", -1);
+            if (p.length < 7) return null;
+            try {
+                return new Broadcast(Long.parseLong(p[0]), p[1], p[2].isEmpty() ? null : p[2], Integer.parseInt(p[3]),
+                        p[4].isEmpty() ? null : p[4], p[5].isEmpty() ? null : p[5], p[6]);
+            } catch (NumberFormatException e) { return null; }
+        }
+
+        private static String nz(String v) { return v == null ? "" : v; }
+    }
+
+    private static final String META = "sidebar.all";
+    private volatile Broadcast bc;
+    private final java.util.Set<UUID> hidden = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     Sidebar(TsmpPlugin pl) { this.pl = pl; }
+
+    Broadcast broadcast() { return bc; }
+
+    /** 全員向けを開始する(既にあれば置き換える)。 */
+    void startBroadcast(Broadcast b) {
+        bc = b;
+        hidden.clear();
+        if (pl.cfg().sidebarAllPersist) pl.store().saveMeta(META, b.encode());
+        else pl.store().saveMeta(META, null);
+        for (Player p : Bukkit.getOnlinePlayers()) refresh(p);
+    }
+
+    /** 全員向けを終える。個人の状態に戻る。 */
+    void stopBroadcast() {
+        bc = null;
+        hidden.clear();
+        pl.store().saveMeta(META, null);
+        for (Player p : Bukkit.getOnlinePlayers()) refresh(p);
+    }
+
+    boolean hiddenBy(Player p) { return hidden.contains(p.getUniqueId()); }
+
+    void setHidden(Player p, boolean h) {
+        if (h) hidden.add(p.getUniqueId()); else hidden.remove(p.getUniqueId());
+    }
+
+    private void loadBroadcast() {
+        bc = null;
+        if (!pl.cfg().sidebarAllPersist) { pl.store().saveMeta(META, null); return; }
+        try { bc = Broadcast.decode(pl.store().loadMeta(META)); } catch (Exception e) { pl.getLogger().warning("sidebar.all load: " + e.getMessage()); }
+    }
+
+    /** このプレイヤーに今出すべき全員向け(無ければ null)。 */
+    private Broadcast activeFor(Player p) {
+        Broadcast b = bc;
+        if (b == null || hidden.contains(p.getUniqueId())) return null;
+        if (b.world() != null && !p.getWorld().getName().equalsIgnoreCase(b.world())) return null;
+        if (b.area() != null) {
+            Area a = pl.area(b.area());
+            if (a == null) return null;
+            var l = p.getLocation();
+            if (!a.world().equals(p.getWorld().getName()) || !a.contains(l.getBlockX(), l.getBlockY(), l.getBlockZ())) return null;
+        }
+        return b;
+    }
 
     void start() {
         if (!pl.cfg().sidebarEnabled) return;
+        loadBroadcast();
         task = Bukkit.getScheduler().runTaskTimer(pl, this::tick, 20L, pl.cfg().sidebarInterval);
         for (Player p : Bukkit.getOnlinePlayers()) refresh(p);
     }
@@ -60,19 +129,24 @@ final class Sidebar implements Listener {
 
     /** プレイヤーの設定を読み直して反映する。 */
     void refresh(Player p) {
+        if (!pl.cfg().sidebarEnabled) { remove(p); return; }
+        Broadcast b = activeFor(p);
+        if (b != null) { update(p, b.spec(), b.title(), b.rows()); return; }
         String s = pl.pref(p.getUniqueId(), "sidebar");
         if (s == null) s = pl.cfg().sidebarDefault;
-        if (s == null || s.equalsIgnoreCase("off") || !pl.cfg().sidebarEnabled) remove(p);
-        else update(p, s);
+        if (s == null || s.equalsIgnoreCase("off")) remove(p);
+        else update(p, s, null, pl.cfg().sidebarRows);
     }
 
     private void tick() {
+        if (bc != null) {
+            for (Player p : Bukkit.getOnlinePlayers()) refresh(p);
+            return;
+        }
         for (UUID u : new ArrayList<>(views.keySet())) {
             Player p = Bukkit.getPlayer(u);
             if (p == null) { views.remove(u); continue; }
-            String s = pl.pref(u, "sidebar");
-            if (s == null) s = pl.cfg().sidebarDefault;
-            update(p, s);
+            refresh(p);
         }
     }
 
@@ -84,15 +158,14 @@ final class Sidebar implements Listener {
 
     private static String entry(int i) { return "§" + Character.forDigit(i, 16) + "§r"; }
 
-    private void update(Player p, String specText) {
+    private void update(Player p, String specText, String titleOverride, int rows) {
         Lang l = pl.lang();
         Component title;
         List<Component> lines = new ArrayList<>();
-        int rows = pl.cfg().sidebarRows;
         UUID me = p.getUniqueId();
         if (specText.equalsIgnoreCase("session")) {
             Session ss = pl.session(me);
-            title = l.get("sidebar.title", Lang.p("label", l.plain("label.session")));
+            title = l.get("sidebar.title", Lang.p("label", titleOverride != null ? titleOverride : l.plain("label.session")));
             lines.add(l.get("sidebar.session-head", Lang.p("break", ss.total(0)), Lang.p("place", ss.total(1)),
                     Lang.p("time", pl.dur(System.currentTimeMillis() - ss.start))));
             List<Map.Entry<String, long[]>> es = new ArrayList<>(ss.blocks.entrySet());
@@ -105,11 +178,13 @@ final class Sidebar implements Listener {
             Spec s = pl.resolve(specText);
             if (s == null) { pl.setPref(me, "sidebar", null); remove(p); return; }
             Metric m = s.metric();
-            title = l.get("sidebar.title", Lang.p("label", s.label()));
+            title = l.get("sidebar.title", Lang.p("label", titleOverride != null ? titleOverride : s.label()));
             Area pa = null;
+            Project prj = null;
             if (m.scope() == 'A') pa = pl.areaById(m.sid());
-            else if (m.scope() == 'P') for (Project pr : pl.projects()) if (pr.id == m.sid() && pr.areaId != 0) pa = pl.areaById(pr.areaId);
-            int extras = 1 + (pa != null ? 2 : 0);
+            else if (m.scope() == 'P') for (Project pr : pl.projects()) if (pr.id == m.sid()) prj = pr;
+            boolean prog = pa != null || (prj != null && !prj.all && prj.areaIds.length > 0);
+            int extras = 1 + (prog ? 1 : 0);
             var rank = pl.ranking(m);
             int n = Math.min(Math.min(rows, 15 - extras), rank.size());
             for (int i = 0; i < n; i++) {
@@ -120,11 +195,19 @@ final class Sidebar implements Listener {
             int r = pl.counters().rank(m, me);
             long mine = pl.counters().get(m, me);
             lines.add(r == 0 ? l.get("sidebar.self-none") : l.get("sidebar.self", Lang.p("value", pl.value(m.kind(), mine)), Lang.p("rank", r)));
-            if (pa != null) {
-                Progress.Info pi = pl.progress().info(pa);
-                lines.add(l.get("sidebar.progress", Lang.p("area", pa.name()), Lang.p("pct", String.format("%.1f", pi.pct())),
+            if (prog) {
+                String nm;
+                Progress.Info pi;
+                if (pa != null) { nm = pa.name(); pi = pl.progress().info(pa); }
+                else {
+                    long d = 0, t = 0;
+                    for (Area ra : pl.rangesOf(prj)) { Progress.Info x = pl.progress().info(ra); d += x.done(); t += ra.volume(); }
+                    t = Math.max(1, t);
+                    nm = prj.name;
+                    pi = new Progress.Info(d, t, Math.min(100.0, d * 100.0 / t));
+                }
+                lines.add(l.get("sidebar.progress", Lang.p("area", nm), Lang.p("pct", String.format("%.1f", pi.pct())),
                         Lang.p("remaining", pl.value(Kind.PLACE, pi.remaining()))));
-                lines.add(pi.etaMs() < 0 ? l.get("sidebar.eta-unknown") : l.get("sidebar.eta", Lang.p("eta", pl.dur(pi.etaMs()))));
             }
         }
         render(p, title, lines);
