@@ -288,6 +288,8 @@ final class Collector implements Listener {
     /** 棒は自分のインベントリ以外(チェスト・かまど・ホッパー等)へ入れられない。 */
     @EventHandler(ignoreCancelled = true)
     public void onWandClick(InventoryClickEvent e) {
+        // 袋(バンドル)に入れて持ち出すのも止める。
+        if ((isWand(e.getCursor()) && isBundle(e.getCurrentItem())) || (isWand(e.getCurrentItem()) && isBundle(e.getCursor()))) { e.setCancelled(true); return; }
         InventoryType t = e.getView().getTopInventory().getType();
         if (t == InventoryType.CRAFTING || t == InventoryType.PLAYER) return;
         boolean wand = isWand(e.getCursor()) || isWand(e.getCurrentItem());
@@ -315,6 +317,8 @@ final class Collector implements Listener {
     public void onWandEntity(PlayerInteractEntityEvent e) {
         if (isWand(e.getPlayer().getInventory().getItem(e.getHand()))) e.setCancelled(true);
     }
+
+    private static boolean isBundle(ItemStack it) { return it != null && it.getType().name().endsWith("BUNDLE"); }
 
     private boolean hasWand(ItemStack[] items) {
         for (ItemStack it : items) if (isWand(it)) return true;

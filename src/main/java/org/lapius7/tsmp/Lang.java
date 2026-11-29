@@ -17,11 +17,26 @@ final class Lang {
     private final MiniMessage mm = MiniMessage.miniMessage();
     private YamlConfiguration y = new YamlConfiguration();
 
+    static final int LANG_VERSION = 3;
+
     Lang(TsmpPlugin plugin) { this.plugin = plugin; }
 
     void load() {
         File f = new File(plugin.getDataFolder(), "lang.yml");
         if (!f.exists()) plugin.saveResource("lang.yml", false);
+        else {
+            // 0.3.0 でコマンド名(area→zone)と範囲の文面が変わったので、古い lang.yml は退避して既定値で作り直す。
+            var cur = YamlConfiguration.loadConfiguration(f);
+            if (cur.getInt("lang-version", 0) < LANG_VERSION) {
+                File bak = new File(plugin.getDataFolder(), "lang.yml.old");
+                int n = 1;
+                while (bak.exists()) bak = new File(plugin.getDataFolder(), "lang.yml.old" + n++);
+                if (f.renameTo(bak)) {
+                    plugin.saveResource("lang.yml", false);
+                    plugin.getLogger().warning("lang.yml was from an older version; saved it as " + bak.getName() + " and wrote new defaults.");
+                }
+            }
+        }
         y = YamlConfiguration.loadConfiguration(f);
         var in = plugin.getResource("lang.yml");
         if (in != null) {

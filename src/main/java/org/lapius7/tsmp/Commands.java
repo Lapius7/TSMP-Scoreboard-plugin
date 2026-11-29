@@ -429,7 +429,7 @@ final class Commands implements CommandExecutor, TabCompleter {
         if (r.length < 1) { usage(s, "zone-create"); return; }
         String name = r[0];
         if (!TsmpPlugin.NAME.matcher(name).matches()) { l().send(s, "bad-name"); return; }
-        if (pl.zone(name) != null) { l().send(s, "zone.exists", Lang.p("name", name)); return; }
+        if (pl.area(name) != null) { l().send(s, "zone.exists", Lang.p("name", name)); return; }
         String type = "all";
         int idx = 1;
         if (r.length > 1 && !isNum(r[1])) {

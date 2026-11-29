@@ -44,6 +44,7 @@ final class Sidebar implements Listener {
             String[] p = t.split("\t", -1);
             if (p.length < 7) return null;
             try {
+                if (p[1].startsWith("area.")) p[1] = "zone." + p[1].substring(5); // 0.3.0 で area→zone
                 return new Broadcast(Long.parseLong(p[0]), p[1], p[2].isEmpty() ? null : p[2], Integer.parseInt(p[3]),
                         p[4].isEmpty() ? null : p[4], p[5].isEmpty() ? null : p[5], p[6]);
             } catch (NumberFormatException e) { return null; }

@@ -1,4 +1,5 @@
 # メッセージは MiniMessage 形式。<prefix> は自動で使えます。変更後は /tsmp reload。
+lang-version: 3
 prefix: "<gradient:#7dd3fc:#a78bfa>TSMP</gradient> <dark_gray>»</dark_gray> "
 
 no-permission: "<prefix><red>権限がありません。"

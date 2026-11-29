@@ -19,7 +19,7 @@ import java.util.logging.Logger;
 
 /** SQLite 保存。起動時の読み込み以外の I/O は専用の単一スレッドで直列に実行する(メインスレッドでは触らない)。 */
 final class Store {
-    static final int SCHEMA = 2;
+    static final int SCHEMA = 3;
 
     interface Job { void run(Connection c) throws SQLException; }
 
@@ -87,6 +87,13 @@ final class Store {
                 // v0.1.0 の area_id=0(全域)は all=1 に、area_id!=0 はそのエリアを範囲としてつなぐ。
                 s.execute("UPDATE projects SET all_areas=1 WHERE area_id=0");
                 s.execute("INSERT OR IGNORE INTO project_areas(project_id, area_id) SELECT id, area_id FROM projects WHERE area_id<>0");
+            }
+            if (v < 3) {
+                // v0.3.0: ゾーンへ改名。プロジェクト専用の範囲は内部名 #<プロジェクト>-<id> にして、ゾーン名と衝突させない。
+                s.execute("UPDATE areas SET name='#' || owner || '-' || id WHERE owner<>0 AND name NOT LIKE '#%'");
+                s.execute("UPDATE boards SET spec='zone.' || substr(spec,6) WHERE spec LIKE 'area.%'");
+                s.execute("UPDATE prefs SET v='zone.' || substr(v,6) WHERE v LIKE 'area.%'");
+                s.execute("UPDATE meta SET v='zone.' || substr(v,6) WHERE v LIKE 'area.%'");
             }
             s.execute("INSERT INTO meta(k,v) VALUES('schema','" + SCHEMA + "') ON CONFLICT(k) DO UPDATE SET v=excluded.v");
             c.commit();
