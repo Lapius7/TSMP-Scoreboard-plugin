@@ -4,7 +4,12 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.minimessage.tag.Tag;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
@@ -16,6 +21,8 @@ final class Lang {
     private final TsmpPlugin plugin;
     private final MiniMessage mm = MiniMessage.miniMessage();
     private YamlConfiguration y = new YamlConfiguration();
+    private TagResolver styles = TagResolver.empty();
+    static final java.util.List<String> STYLES = java.util.List.of("ok", "warn", "err", "dim", "hi", "acc", "head", "bar", "req", "opt");
 
     static final int LANG_VERSION = 4;
 
@@ -48,6 +55,29 @@ final class Lang {
                 if (v != null && v.contains("<eta>")) y.set(k, def.get(k));
             }
         }
+        // 色は意味ごとに style: で決める。本文は <ok> <warn> <err> <dim> <hi> <acc> <head> <bar> <req> <opt> を使う。
+        TagResolver.Builder b = TagResolver.builder();
+        for (String n : STYLES) {
+            String v = y.getString("style." + n, "white");
+            TextColor c = v.startsWith("#") ? TextColor.fromHexString(v) : NamedTextColor.NAMES.value(v);
+            b.resolver(TagResolver.resolver(n, Tag.styling(c == null ? NamedTextColor.WHITE : c)));
+        }
+        styles = b.build();
+    }
+
+    TextColor color(String name) {
+        String v = y.getString("style." + name, "white");
+        TextColor c = v.startsWith("#") ? TextColor.fromHexString(v) : NamedTextColor.NAMES.value(v);
+        return c == null ? NamedTextColor.WHITE : c;
+    }
+
+    boolean has(String key) { return y.contains(key); }
+
+    java.util.List<String> list(String key) { return y.getStringList(key); }
+
+    java.util.Set<String> keys(String section) {
+        var sec = y.getConfigurationSection(section);
+        return sec == null ? java.util.Set.of() : sec.getKeys(false);
     }
 
     String raw(String key) {
@@ -67,11 +97,18 @@ final class Lang {
 
     Component get(String key, TagResolver... r) {
         return mm.deserialize(raw(key), TagResolver.builder()
+                .resolver(styles)
                 .resolver(Placeholder.parsed("prefix", raw("prefix")))
                 .resolvers(r).build());
     }
 
-    void send(CommandSender to, String key, TagResolver... r) { to.sendMessage(get(key, r)); }
+    void send(CommandSender to, String key, TagResolver... r) { deliver(to, get(key, r)); }
+
+    /** プレイヤーには色・クリック付きで、コンソールなどには色もクリックも無い文字で送る。 */
+    static void deliver(CommandSender to, Component c) {
+        if (to instanceof Player) to.sendMessage(c);
+        else to.sendMessage(PlainTextComponentSerializer.plainText().serialize(c));
+    }
 
     static TagResolver p(String name, Object v) { return Placeholder.unparsed(name, String.valueOf(v)); }
 

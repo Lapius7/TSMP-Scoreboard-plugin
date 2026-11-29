@@ -40,7 +40,9 @@ TSMP-Scoreboard counts the blocks players place, break and level, per player, pe
 - **Undo log**: who changed which block, when and where, recorded to SQLite asynchronously. Search by zone, player and time, then roll back with confirmation (admins only, with a per-run limit).
 - **Broadcast sidebar**: an admin can put one ranking on everyone's sidebar, including players who join later (`/tsmp sidebar all`). Personal settings are never overwritten, and they come back when the broadcast ends.
 - **Personal views**: a session summary by block type, a private sidebar, and a boss bar or action bar that shows the block in your hand and how much is left in the zone. Each is a per-player toggle.
-- **Ranking boards**: `TextDisplay` boards placed in the world. They update only while their chunk is loaded.
+- **Multi-item displays**: the sidebar, boards and HUD can show several items at once (`level,mined,block.STONE`), with your own labels (`iron=block.IRON_ORE`) and block filters such as `project.<name>.break.IRON_ORE`. Change them in place with `edit`; no need to recreate anything.
+- **Ranking boards**: `TextDisplay` boards placed in the world, with per-board title, rows, layout, refresh interval, size and background. They update only while their chunk is loaded.
+- **Chat UI**: usage errors show one clickable line per available subcommand with live examples, `/tsmp help` is grouped, paged and hides what you may not use, lists are tables with clickable names, and dangerous steps show `[confirm]` / `[cancel]` buttons. Colors and text come from `lang.yml`; the console gets plain text.
 - **PlaceholderAPI**: `%tsmp_...%` placeholders (optional dependency).
 - **Tab completion** that follows the command position: it offers existing projects, range numbers, zones, boards, blocks, specs and players, checks permissions per position, and matches prefixes first, then substrings. Nothing is cached.
 - **Helpful errors**: a spec that points at a missing project or zone says so and how to create it; a bad kind lists the valid ones; examples use specs that exist right now.
@@ -53,11 +55,14 @@ TSMP-Scoreboard counts the blocks players place, break and level, per player, pe
 
 You need Paper 26.3 and Java 25. PlaceholderAPI is optional and only needed for the placeholders.
 
-1. Download `tsmp-scoreboard-0.3.0.jar` from the [Releases](https://github.com/Lapius7/TSMP-Scoreboard-plugin/releases) page and put it in `plugins/`.
+1. Download `tsmp-scoreboard-0.4.0.jar` from the [Releases](https://github.com/Lapius7/TSMP-Scoreboard-plugin/releases) page and put it in `plugins/`.
 2. Restart the server. `config.yml`, `lang.yml` and `tsmp.db` are created in `plugins/TSMP-Scoreboard/`.
-3. Start a project: `/tsmp project start <name>`.
+3. Create a project: `/tsmp project create <name>`.
 4. Give it a range: select two corners with `/tsmp wand` (left-click one corner, right-click the opposite one) (the selection is outlined with particles that only you can see) and run `/tsmp project area <name> add`, or pass coordinates: `/tsmp project area <name> add <world|all> x1 y1 z1 x2 y2 z2`.
-5. Show it: `/tsmp board create <id> project.<name>.place`, or `/tsmp sidebar project.<name>.place` for yourself.
+5. Start counting: `/tsmp project start <name>`. `start` only works on a created project that has a range (`--all` counts everywhere).
+6. Show it: `/tsmp board create <id> project.<name>.place,project.<name>.break`, or `/tsmp sidebar project.<name>.place` for yourself.
+
+Upgrading from 0.3.0: the database is migrated automatically (schema 4: boards get title, layout, interval, size and background columns; existing boards and projects keep working, and running projects keep counting). `project start <name>` no longer creates a missing project; use `project create` first. `lang.yml` is replaced by the 0.4.0 defaults and the old file is kept as `lang.yml.old`.
 
 Upgrading from 0.1.0 is automatic. A project that was tied to an area keeps that zone as its range, and a project that covered everything keeps counting everything. From 0.3.0 the `area` command and `area.<name>.<kind>` specs are now `zone`, and `a:` in `log` filters and `area:` in `sidebar all` are now `z:` and `zone:`; the old names are gone. The permission `tsmp.area` is unchanged. An older `lang.yml` is renamed to `lang.yml.old` and replaced by the new defaults, so copy your edits back by hand. Take a copy of `tsmp.db` first if you want to be able to go back.
 
@@ -66,7 +71,7 @@ Upgrading from 0.1.0 is automatic. A project that was tied to an area keeps that
 
 ## Commands
 
-`/tsmp` (alias `/tsmpscore`). `/tsmp help [page]` lists the commands you may use. Dangerous operations need `confirm`.
+`/tsmp` (alias `/tsmpscore`). `/tsmp help [page]` lists the commands you may use, `/tsmp help <command>` shows one in detail, and a wrong or missing argument prints the usage for the subcommands you may use, with clickable lines. Dangerous operations need `confirm` (chat shows `[confirm]` / `[cancel]` buttons). `<>` is required and `[]` is optional.
 
 | Command | Permission | What it does |
 |---|---|---|
@@ -74,18 +79,24 @@ Upgrading from 0.1.0 is automatic. A project that was tied to an area keeps that
 | `/tsmp top <item> [page]` | `tsmp.use` | Ranking by item (`mined`, `placed`, `level`, `move`, `time`, `block.STONE`, `placed.STONE`, `zone.<name>.<kind>`, `project.<name>.<kind>`) |
 | `/tsmp block <block>` | `tsmp.use` | Ranking for one block type |
 | `/tsmp session [reset]` | `tsmp.use` | This session's work by block type (shown only to you) |
-| `/tsmp sidebar [off\|session\|<item>]` | `tsmp.use` | Toggle your private sidebar |
-| `/tsmp sidebar all <item> [title] [world:<name>] [zone:<name>] [rows:<n>]` / `sidebar all off` | `tsmp.sidebar.all` (OP) | Show one ranking on everyone's sidebar, or stop it |
+| `/tsmp sidebar [off\|session\|<items>]` | `tsmp.use` | Toggle your private sidebar; `<items>` is comma-separated (`level,mined`) |
+| `/tsmp sidebar edit <op> [value]` | `tsmp.use` | Change your sidebar in place: `items`, `add`, `remove`, `move`, `label`, `title`, `rows`, `mode` (`self` = my value and rank per item, `rank` = a top list per item) |
+| `/tsmp sidebar all <items> [title] [world:<name>] [zone:<name>] [rows:<n>] [mode:<mode>]` / `sidebar all edit <op>` / `sidebar all off` | `tsmp.sidebar.all` (OP) | Show rankings on everyone's sidebar, change them in place, or stop |
 | `/tsmp hud [off\|actionbar\|bossbar]` | `tsmp.use` | Held block count and remaining amount in the zone |
+| `/tsmp hud edit <op>` / `hud edit reset` | `tsmp.use` | Show several items on the HUD (`items`, `add`, `remove`, `move`, `label`) |
 | `/tsmp zone list\|types\|info\|progress\|stats\|top\|inside <name>` | `tsmp.use` | Look at zones |
 | `/tsmp zone create\|redefine\|type\|tp\|reset\|delete <name>` | `tsmp.area` (OP) | Manage zones (`pos1` / `pos2` / `wand` for selection) |
 | `/tsmp project list\|info\|top\|report [name]` | `tsmp.use` | Look at projects |
-| `/tsmp project start <name> [zone\|--all]` | `tsmp.project` (OP) | Start a project (or resume an ended one). Optionally link an existing zone, or `--all` to count everywhere |
+| `/tsmp project create <name>` | `tsmp.project` (OP) | Create a project. It does not count yet |
+| `/tsmp project start <name> [zone\|--all]` | `tsmp.project` (OP) | Start counting a created project that has a range, or restart an ended one. A missing project is an error with a hint; `zone` links an existing zone, `--all` counts everywhere |
 | `/tsmp project area <name> list\|add\|link\|remove\|all` | `tsmp.project` (OP) | Manage a project's ranges: `add` a box (wand or coordinates), `link` a zone, `remove <number> confirm`, `all on\|off` |
 | `/tsmp project end\|reset\|delete <name>` | `tsmp.project` (OP) | End, reset or delete a project (`reset`, `delete` need `confirm`) |
 | `/tsmp log lookup [p:<name>] [z:<zone>] [t:<1h>] [r:<radius>]` | `tsmp.log` (OP) | Search the block log |
 | `/tsmp log rollback <same filters>` then `/tsmp log confirm` | `tsmp.rollback` (OP) | Roll back changes (30 second confirmation, `/tsmp log cancel` to abort) |
-| `/tsmp board list\|create\|remove\|move\|set\|refresh` | `tsmp.board` (OP) | Manage ranking boards |
+| `/tsmp board list\|info <name>` | `tsmp.use` | List boards, or show one board's settings |
+| `/tsmp board create <name> <items> [rows]` | `tsmp.board` (OP) | Create a board at your position; `<items>` is comma-separated |
+| `/tsmp board edit <name> <op> [value]` | `tsmp.board` (OP) | Change a board in place: `items`, `add`, `remove`, `move`, `label`, `title`, `rows`, `mode` (`rank` / `table`), `interval`, `scale`, `bg`, `here` |
+| `/tsmp board clone <name> <new>` / `remove <name>` / `move <name>` / `refresh` | `tsmp.board` (OP) | Duplicate, delete (with confirmation), move to you, redraw |
 | `/tsmp export [item\|all]` | `tsmp.export` (OP) | Write CSV files to `plugins/TSMP-Scoreboard/exports/` |
 | `/tsmp reload` / `/tsmp status` | `tsmp.reload` (OP) | Reload config and lang; show internal status |
 
@@ -100,13 +111,22 @@ A project is the parent; its **ranges** are the boxes it counts in. Ranges have 
 - `project start`, `project area`, `reset`, `delete` and range removal print the usage with an example when an argument is wrong or missing, and complete project names, range numbers and zone names.
 - Specs keep their form: `project.<name>.place`, `zone.<name>.break`, and so on.
 
+### Multiple items and `edit`
+
+Separate items with a comma: `/tsmp board create hall level,mined,block.IRON_ORE`, `/tsmp sidebar level,mined`, `/tsmp sidebar all level,mined`. The limit is `display.max-items` (default 5, at most 8). A label goes before `=`: `iron=block.IRON_ORE`. A block filter adds the block name as the last part: `project.<name>.break.IRON_ORE`, `zone.<name>.place.STONE`.
+
+- **Boards**: `rank` stacks one ranking per item; `table` shows one row per player with the items side by side, sorted by the first item. One item behaves as before.
+- **Sidebar**: `self` (default for several items) shows your value and rank for each item; `rank` shows a top list per item. A single item is a plain ranking, as before.
+- **HUD**: shows your value for each item.
+- `edit` operations: `items <a,b>`, `add <item>`, `remove <number|label|item>`, `move <item> <position>`, `label <number> <label|reset>`, `title <text|reset>`, `rows <n>`, `mode <mode>`; boards also take `interval <seconds>`, `scale <n>`, `bg <0-255>` and `here`. Changes apply at once and are saved. The last item cannot be removed.
+
 ### Broadcast sidebar
 
-`/tsmp sidebar all <item> [title] [world:<name>] [zone:<name>] [rows:<n>]` shows one ranking on every player's sidebar, and players who join later get it too. `/tsmp sidebar all off` ends it. A second `sidebar all` replaces the first.
+`/tsmp sidebar all <items> [title] [world:<name>] [zone:<name>] [rows:<n>] [mode:<mode>]` shows rankings on every player's sidebar, and players who join later get it too. `/tsmp sidebar all off` ends it. A second `sidebar all` replaces the first.
 
 - A player's own setting is not changed. While the broadcast is on, `/tsmp sidebar off` hides only the broadcast for that player; when it ends, their own sidebar returns.
 - `sidebar.all.persist` (default on) keeps it across restarts, `sidebar.all.allow-personal-hide` (default on) lets players hide it for themselves, and `sidebar.all.announce` (default on) tells everyone who started or stopped it.
-- `/tsmp board` is unchanged.
+- `/tsmp sidebar all edit <op>` changes the running broadcast without restarting it.
 
 ### Zone types
 
@@ -158,17 +178,19 @@ Requires PlaceholderAPI. Identifier: `tsmp`. `<spec>` is the same item text as i
 | `project.idle-seconds` | `120` | Gaps longer than this are not counted as active time |
 | `log.retention-days` / `log.max-rows` | `14` / `2000000` | How long and how much the block log keeps |
 | `rollback.max-blocks` / `blocks-per-tick` | `20000` / `500` | Limit per rollback and speed |
-| `boards.interval-seconds` | `5` | Board refresh interval (only loaded chunks) |
+| `boards.interval-seconds` | `5` | Default board refresh interval (only loaded chunks); a board can override it with `edit interval` |
+| `display.max-items` | `5` | Most items one sidebar, board or HUD may show (1–8) |
 | `hud.default` / `sidebar.default` | `off` | Default for new players |
 
 ## Testing
 
-A test plugin (not part of this repository) was loaded on a separate Paper 26.3 server. It simulates players with proxy objects, runs `/tsmp` through the real command executor and tab completer, and fires real `BlockPlaceEvent` events against real blocks. The 0.3.0 runs passed 239 checks (215 + 11 + 6 + 7 over four server starts). They cover the upgrade from a 0.1.0 database (including a project tied to an area, one that covered everything, and an ended one), the project and range flow with confirmations and error messages, counting inside and outside ranges, tab completion at every position for admins, normal players and players with no permission, the spec error messages across all spec-taking commands, and the broadcast sidebar (join, personal override and hide, replace, stop, world and area filters, restart persistence, and the `persist` and `allow-personal-hide` switches), and a 0.1.0 `lang.yml` carried over unchanged (the removed ETA text falls back to the default). An older 0.1.0 suite of 93 checks covered counting, anti-abuse, areas, the log and rollback, boards and the HUD text.
+A test plugin (not part of this repository) was loaded on a separate Paper 26.3 server. It simulates players with proxy objects, runs `/tsmp` through the real command executor and tab completer, and fires real `BlockPlaceEvent` events against real blocks. The 0.4.0 runs passed 372 checks (344 + 15 + 6 + 7 over four server starts), and a separate upgrade run from the real 0.3.0 jar (a board, a persisted `sidebar all`, a personal sidebar and a HUD, then 0.4.0 swapped in) passed 13 of 14 checks; the one miss was a wrong expected message, not a failure of the edit. They cover creating and starting projects separately, multi-item boards, sidebars and HUDs with `edit`, block filters, the usage and help screens for every command (including what a player without permission can see), persistence of edited boards across a restart, the upgrade from a 0.1.0 database (including a project tied to an area, one that covered everything, and an ended one), the project and range flow with confirmations and error messages, counting inside and outside ranges, tab completion at every position for admins, normal players and players with no permission, the spec error messages across all spec-taking commands, and the broadcast sidebar (join, personal override and hide, replace, stop, world and area filters, restart persistence, and the `persist` and `allow-personal-hide` switches), and a 0.1.0 `lang.yml` carried over unchanged (the removed ETA text falls back to the default). An older 0.1.0 suite of 93 checks covered counting, anti-abuse, areas, the log and rollback, boards and the HUD text.
 
 **Not verified**:
 
 - The wand's particle outline and its restrictions (drop, containers, crafting) were built but never run: the simulated players cannot see particles or move items.
-- Rendering on a real client (sidebar, boss bar, action bar, wand clicks). No client library supports 26.3 yet, so these were checked only as the text and scoreboard lines the plugin builds.
+- Rendering on a real client (chat clicks and hovers, sidebar, boss bar, action bar, wand clicks). No client library supports 26.3 yet, so these were checked only as the text and scoreboard lines the plugin builds.
+- Board columns: `TextDisplay` cannot align columns, so `table` shows one row per player with the items side by side. A one-row-per-item view of your own values exists only in the sidebar (`self`).
 - Piston counting.
 - The start and stop announcement (`sidebar.all.announce`). The simulated players are not on the server's online list, so nobody received it in the test.
 - Behaviour with many real players at once.

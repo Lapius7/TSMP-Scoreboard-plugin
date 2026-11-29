@@ -16,12 +16,29 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** TextDisplay のランキングボード。チャンクが読み込まれているときだけ、一定間隔で更新する。 */
 final class Boards {
-    record Board(int id, String name, String world, double x, double y, double z, float yaw, String spec, int rows) { }
+    /** mode: rank = 項目ごとのランキングを縦に並べる / table = 1 人 1 行で項目を横に並べる。interval 0 = 設定の既定、bg = 背景の濃さ 0-255。 */
+    record Board(int id, String name, String world, double x, double y, double z, float yaw, String spec, int rows,
+                 String title, String mode, int interval, double scale, int bg) {
+        Board(int id, String name, String world, double x, double y, double z, float yaw, String spec, int rows) {
+            this(id, name, world, x, y, z, yaw, spec, rows, null, "rank", 0, 1.0, 110);
+        }
+
+        Board withSpec(String v) { return new Board(id, name, world, x, y, z, yaw, v, rows, title, mode, interval, scale, bg); }
+        Board withRows(int v) { return new Board(id, name, world, x, y, z, yaw, spec, v, title, mode, interval, scale, bg); }
+        Board withTitle(String v) { return new Board(id, name, world, x, y, z, yaw, spec, rows, v, mode, interval, scale, bg); }
+        Board withMode(String v) { return new Board(id, name, world, x, y, z, yaw, spec, rows, title, v, interval, scale, bg); }
+        Board withInterval(int v) { return new Board(id, name, world, x, y, z, yaw, spec, rows, title, mode, v, scale, bg); }
+        Board withScale(double v) { return new Board(id, name, world, x, y, z, yaw, spec, rows, title, mode, interval, v, bg); }
+        Board withBg(int v) { return new Board(id, name, world, x, y, z, yaw, spec, rows, title, mode, interval, scale, v); }
+        Board withPos(Location l) { return new Board(id, name, l.getWorld().getName(), l.getX(), l.getY(), l.getZ(), l.getYaw(), spec, rows, title, mode, interval, scale, bg); }
+        Board withName(int newId, String n) { return new Board(newId, n, world, x, y, z, yaw, spec, rows, title, mode, interval, scale, bg); }
+    }
 
     private final TsmpPlugin pl;
     private final Map<Integer, Board> boards = new ConcurrentHashMap<>();
     private final Map<Integer, UUID> entities = new ConcurrentHashMap<>();
     private final Map<Integer, Component> last = new ConcurrentHashMap<>();
+    private final Map<Integer, Long> ran = new ConcurrentHashMap<>();
     private org.bukkit.scheduler.BukkitTask task;
     private int nextId = 1;
 
@@ -36,8 +53,7 @@ final class Boards {
 
     void start() {
         if (!pl.cfg().boardsEnabled) return;
-        long t = pl.cfg().boardsInterval * 20L;
-        task = Bukkit.getScheduler().runTaskTimer(pl, this::tick, 40L, t);
+        task = Bukkit.getScheduler().runTaskTimer(pl, (Runnable) this::tick, 40L, 20L);
     }
 
     void stop() {
@@ -49,6 +65,7 @@ final class Boards {
         }
         entities.clear();
         last.clear();
+        ran.clear();
     }
 
     void restart() {
@@ -75,6 +92,13 @@ final class Boards {
         return b;
     }
 
+    /** 設定を引き継いで別名で複製する。 */
+    Board clone(Board src, String name, Location l) {
+        Board b = src.withName(nextId++, name).withPos(l);
+        put(b);
+        return b;
+    }
+
     void remove(Board b) {
         boards.remove(b.id());
         pl.store().deleteBoard(b.id());
@@ -84,6 +108,7 @@ final class Boards {
     private void despawn(int id) {
         UUID u = entities.remove(id);
         last.remove(id);
+        ran.remove(id);
         if (u != null) {
             Entity e = Bukkit.getEntity(u);
             if (e != null) e.remove();
@@ -91,10 +116,16 @@ final class Boards {
     }
 
     /** 今すぐ全ボードを更新。 */
-    void refreshNow() { tick(); }
+    void refreshNow() { tick(true); }
 
-    private void tick() {
+    private void tick() { tick(false); }
+
+    private void tick(boolean force) {
+        long now = System.currentTimeMillis();
         for (Board b : boards.values()) {
+            long every = (b.interval() > 0 ? b.interval() : pl.cfg().boardsInterval) * 1000L - 200;
+            if (!force && ran.containsKey(b.id()) && now - ran.get(b.id()) < every) continue;
+            ran.put(b.id(), now);
             World w = Bukkit.getWorld(b.world());
             if (w == null) continue;
             if (!w.isChunkLoaded((int) Math.floor(b.x()) >> 4, (int) Math.floor(b.z()) >> 4)) {
@@ -102,8 +133,8 @@ final class Boards {
                 last.remove(b.id());
                 continue;
             }
-            Spec s = pl.resolve(b.spec());
-            Component text = s == null ? pl.lang().get("board.invalid", Lang.p("spec", b.spec())) : render(b, s);
+            Items.Parsed ps = Items.parse(pl, b.spec(), 8);
+            Component text = ps.items().isEmpty() || ps.bad() != null ? pl.lang().get("board.invalid", Lang.p("spec", b.spec())) : render(b, ps.items());
             Entity e = entities.get(b.id()) == null ? null : Bukkit.getEntity(entities.get(b.id()));
             TextDisplay td = e instanceof TextDisplay x && x.isValid() ? x : null;
             if (td == null) {
@@ -113,7 +144,9 @@ final class Boards {
                     d.setLineWidth(300);
                     d.setSeeThrough(false);
                     d.setDefaultBackground(false);
-                    d.setBackgroundColor(org.bukkit.Color.fromARGB(110, 0, 0, 0));
+                    d.setBackgroundColor(org.bukkit.Color.fromARGB(Math.max(0, Math.min(255, b.bg())), 0, 0, 0));
+                    float sc = (float) Math.max(0.25, Math.min(8, b.scale()));
+                    d.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.AxisAngle4f(), new org.joml.Vector3f(sc, sc, sc), new org.joml.AxisAngle4f()));
                     d.addScoreboardTag("tsmp_board");
                 });
                 entities.put(b.id(), td.getUniqueId());
@@ -126,17 +159,23 @@ final class Boards {
         }
     }
 
-    private Component render(Board b, Spec s) {
+    private Component render(Board b, List<Items.Item> items) {
         Lang l = pl.lang();
-        Component c = l.get("board.title", Lang.p("label", s.label()));
-        var rank = pl.ranking(s.metric());
-        int n = Math.min(b.rows(), rank.size());
-        if (n == 0) return c.append(Component.newline()).append(l.get("board.empty"));
-        for (int i = 0; i < n; i++) {
-            var e = rank.get(i);
-            c = c.append(Component.newline()).append(l.get("board.row", Lang.p("rank", i + 1), Lang.p("name", pl.nameOf(e.uuid())),
-                    Lang.p("value", pl.value(s.metric().kind(), e.value()))));
+        Component c = l.get("board.title", Lang.p("label", b.title() != null ? b.title() : (items.size() == 1 ? items.get(0).shown() : Items.labels(items))));
+        if (items.size() == 1 && items.get(0).label() == null && !"table".equals(b.mode())) {
+            Spec s = items.get(0).spec();
+            var rank = pl.ranking(s.metric());
+            int n = Math.min(b.rows(), rank.size());
+            if (n == 0) return c.append(Component.newline()).append(l.get("board.empty"));
+            for (int i = 0; i < n; i++) {
+                var e = rank.get(i);
+                c = c.append(Component.newline()).append(l.get("board.row", Lang.p("rank", i + 1), Lang.p("name", pl.nameOf(e.uuid())),
+                        Lang.p("value", pl.value(s.metric().kind(), e.value()))));
+            }
+            return c;
         }
+        List<Component> lines = "table".equals(b.mode()) ? Items.table(pl, items, b.rows()) : Items.rankSections(pl, items, b.rows());
+        for (Component x : lines) c = c.append(Component.newline()).append(x);
         return c;
     }
 }

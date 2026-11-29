@@ -41,6 +41,7 @@ public final class TsmpPlugin extends JavaPlugin {
     private Progress progress;
     private Hud hud;
     private Boards boards;
+    private final Ui ui = new Ui(this);
     private Rollback rollback;
     private Object papi;
     private org.bukkit.scheduler.BukkitTask flushTask;
@@ -157,6 +158,7 @@ public final class TsmpPlugin extends JavaPlugin {
     Progress progress() { return progress; }
     Hud hud() { return hud; }
     Boards boards() { return boards; }
+    Ui ui() { return ui; }
     Rollback rollback() { return rollback; }
     List<Area> areas() { return areas; }
     Collection<Project> projects() { return projects.values(); }
@@ -288,7 +290,7 @@ public final class TsmpPlugin extends JavaPlugin {
         Area[] as = areaIdx.at(world, x, y, z);
         for (Area a : as) {
             AreaType t = cf.type(a.type());
-            addScoped('A', a.id(), t.counts(kind), t.counts(Kind.LEVEL), kind, lvl, u, d, timed, now, cf);
+            addScoped('A', a.id(), t.counts(kind), t.counts(Kind.LEVEL), kind, lvl, block, u, d, timed, now, cf);
         }
         // プロジェクトは、当たった範囲が複数あっても 1 回だけ加算する(二重に数えない)。
         for (Project p : active) {
@@ -302,12 +304,13 @@ public final class TsmpPlugin extends JavaPlugin {
                     lv |= t.counts(Kind.LEVEL);
                 }
             }
-            if (hit) addScoped('P', p.id, main, lv, kind, lvl, u, d, timed, now, cf);
+            if (hit) addScoped('P', p.id, main, lv, kind, lvl, block, u, d, timed, now, cf);
         }
     }
 
-    private void addScoped(char scope, int id, boolean main, boolean lvlOk, Kind kind, boolean lvl, UUID u, long d, boolean timed, long now, Cfg cf) {
+    private void addScoped(char scope, int id, boolean main, boolean lvlOk, Kind kind, boolean lvl, String block, UUID u, long d, boolean timed, long now, Cfg cf) {
         if (main) counters.add(new Metric(scope, id, kind, Metric.ALL), u, d);
+        if (main && block != null && (kind == Kind.BREAK || kind == Kind.PLACE)) counters.add(new Metric(scope, id, kind, block), u, d); // ブロック別(0.4.0 から)
         if (lvl && lvlOk) counters.add(new Metric(scope, id, Kind.LEVEL, Metric.ALL), u, d);
         if (timed && main) counters.touch(new Metric(scope, id, Kind.TIME, Metric.ALL), u, now, cf.projectIdleMs);
     }
@@ -322,17 +325,25 @@ public final class TsmpPlugin extends JavaPlugin {
             if (o <= 0) continue;
             if (!cfg.type(a.type()).counts(kind)) continue;
             counters.add(new Metric('A', a.id(), kind, Metric.ALL), u, o);
+            if (block != null) counters.add(new Metric('A', a.id(), kind, block), u, o);
         }
         // 同じプロジェクトの範囲は重ならない(追加時に拒否する)ので、重なりの体積をそのまま足せる。
         for (Project p : active) {
-            if (p.all) { counters.add(new Metric('P', p.id, kind, Metric.ALL), u, volume); continue; }
+            if (p.all) {
+                counters.add(new Metric('P', p.id, kind, Metric.ALL), u, volume);
+                if (block != null) counters.add(new Metric('P', p.id, kind, block), u, volume);
+                continue;
+            }
             long o = 0;
             for (int id : p.areaIds) {
                 Area a = areaById(id);
                 if (a == null || !a.world().equals(world) || !cfg.type(a.type()).counts(kind)) continue;
                 o += Math.max(0, a.overlap(ax, ay, az, bx, by, bz));
             }
-            if (o > 0) counters.add(new Metric('P', p.id, kind, Metric.ALL), u, o);
+            if (o > 0) {
+                counters.add(new Metric('P', p.id, kind, Metric.ALL), u, o);
+                if (block != null) counters.add(new Metric('P', p.id, kind, block), u, o);
+            }
         }
     }
 
@@ -430,18 +441,30 @@ public final class TsmpPlugin extends JavaPlugin {
                         (k == Kind.PLACE ? "placed." : "block.") + m.name());
             }
             case "zone" -> {
-                if (t.length != 3) return null;
-                Area a = area(t[1]);
+                if (t.length != 3 && t.length != 4) return null;
+                Area a = zone(t[1]);
                 Kind k = Kind.of(t[2]);
                 if (a == null || k == null) return null;
+                if (t.length == 4) {
+                    Material bm = blockFilter(k, t[3]);
+                    if (bm == null) return null;
+                    return new Spec(new Metric('A', a.id(), k, bm.name()), lang.str("label.zone-block", "name", a.name(), "block", bm.name(), "kind", kindLabel(k)),
+                            "zone." + a.name() + "." + k.key + "." + bm.name());
+                }
                 return new Spec(new Metric('A', a.id(), k, Metric.ALL), lang.str("label.zone", "name", a.name(), "kind", kindLabel(k)),
                         "zone." + a.name() + "." + k.key);
             }
             case "project" -> {
-                if (t.length != 3) return null;
+                if (t.length != 3 && t.length != 4) return null;
                 Project p = project(t[1]);
                 Kind k = Kind.of(t[2]);
                 if (p == null || k == null) return null;
+                if (t.length == 4) {
+                    Material bm = blockFilter(k, t[3]);
+                    if (bm == null) return null;
+                    return new Spec(new Metric('P', p.id, k, bm.name()), lang.str("label.project-block", "name", p.name, "block", bm.name(), "kind", kindLabel(k)),
+                            "project." + p.name + "." + k.key + "." + bm.name());
+                }
                 return new Spec(new Metric('P', p.id, k, Metric.ALL), lang.str("label.project", "name", p.name, "kind", kindLabel(k)),
                         "project." + p.name + "." + k.key);
             }
@@ -451,6 +474,13 @@ public final class TsmpPlugin extends JavaPlugin {
         }
     }
 
+    /** ブロック指定つきの項目で使えるブロック(掘る・置くのみ)。 */
+    private Material blockFilter(Kind k, String name) {
+        if (k != Kind.BREAK && k != Kind.PLACE) return null;
+        Material m = Material.matchMaterial(name);
+        return m != null && m.isBlock() ? m : null;
+    }
+
     /** いま実在する項目の例(固定の例だけにしない)。 */
     String specExamples() {
         List<String> l = new ArrayList<>(List.of("mined", "placed", "level", "block.STONE"));
@@ -458,6 +488,7 @@ public final class TsmpPlugin extends JavaPlugin {
         for (Project p : projects.values()) { if (n++ >= 2) break; l.add("project." + p.name + ".place"); }
         n = 0;
         for (Area a : areas) { if (a.owner() == 0 && n++ < 2) l.add("zone." + a.name() + ".break"); }
+        for (Project p : projects.values()) { l.add("project." + p.name + ".break.IRON_ORE"); break; }
         return String.join(", ", l);
     }
 
@@ -467,6 +498,15 @@ public final class TsmpPlugin extends JavaPlugin {
         String[] parts = t.split("\\.", -1);
         String head = parts[0].toLowerCase(Locale.ROOT);
         String kinds = String.join(", ", java.util.Arrays.stream(Kind.values()).map(k -> k.key).toList());
+        if ((head.equals("project") || head.equals("zone")) && parts.length == 4) {
+            Kind k4 = Kind.of(parts[2]);
+            boolean known = head.equals("project") ? project(parts[1]) != null : zone(parts[1]) != null;
+            if (known && k4 != null) {
+                if (k4 != Kind.BREAK && k4 != Kind.PLACE) lang.send(to, "spec.block-kind", Lang.p("kind", parts[2]), Lang.p("example", head + "." + parts[1] + ".break." + "IRON_ORE"));
+                else lang.send(to, "spec.no-block", Lang.p("block", parts[3]));
+                return;
+            }
+        }
         if (head.equals("project") && parts.length >= 2 && !parts[1].isEmpty()) {
             Project pr = project(parts[1]);
             if (pr == null) {
@@ -503,8 +543,15 @@ public final class TsmpPlugin extends JavaPlugin {
         l.add("mined");
         l.add("placed");
         for (String b : counters.knownBlocks()) l.add("block." + b);
-        for (Area a : zones()) for (Kind k : Kind.values()) l.add("zone." + a.name() + "." + k.key);
-        for (Project p : projects.values()) for (Kind k : Kind.values()) l.add("project." + p.name + "." + k.key);
+        List<String> blocks = counters.knownBlocks().stream().sorted().toList();
+        for (Area a : zones()) {
+            for (Kind k : Kind.values()) l.add("zone." + a.name() + "." + k.key);
+            if (a.owner() == 0) for (String b : blocks) { l.add("zone." + a.name() + ".break." + b); l.add("zone." + a.name() + ".place." + b); }
+        }
+        for (Project p : projects.values()) {
+            for (Kind k : Kind.values()) l.add("project." + p.name + "." + k.key);
+            for (String b : blocks) { l.add("project." + p.name + ".break." + b); l.add("project." + p.name + ".place." + b); }
+        }
         return l;
     }
 

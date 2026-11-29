@@ -34,9 +34,9 @@ final class Sidebar implements Listener {
     private org.bukkit.scheduler.BukkitTask task;
 
     /** 全員向けサイドバー。id は開始時刻(個人の「隠す」はこの id に紐づく)。 */
-    record Broadcast(long id, String spec, String title, int rows, String world, String area, String by) {
+    record Broadcast(long id, String spec, String title, int rows, String world, String area, String by, String mode) {
         String encode() {
-            return String.join("\t", Long.toString(id), spec, nz(title), Integer.toString(rows), nz(world), nz(area), nz(by));
+            return String.join("\t", Long.toString(id), spec, nz(title), Integer.toString(rows), nz(world), nz(area), nz(by), nz(mode));
         }
 
         static Broadcast decode(String t) {
@@ -46,7 +46,8 @@ final class Sidebar implements Listener {
             try {
                 if (p[1].startsWith("area.")) p[1] = "zone." + p[1].substring(5); // 0.3.0 で area→zone
                 return new Broadcast(Long.parseLong(p[0]), p[1], p[2].isEmpty() ? null : p[2], Integer.parseInt(p[3]),
-                        p[4].isEmpty() ? null : p[4], p[5].isEmpty() ? null : p[5], p[6]);
+                        p[4].isEmpty() ? null : p[4], p[5].isEmpty() ? null : p[5], p[6],
+                        p.length > 7 && !p[7].isEmpty() ? p[7] : null);
             } catch (NumberFormatException e) { return null; }
         }
 
@@ -68,6 +69,36 @@ final class Sidebar implements Listener {
         if (pl.cfg().sidebarAllPersist) pl.store().saveMeta(META, b.encode());
         else pl.store().saveMeta(META, null);
         for (Player p : Bukkit.getOnlinePlayers()) refresh(p);
+    }
+
+    /** 全員向けの設定だけ差し替える(「隠す」を選んだ人はそのまま)。 */
+    void updateBroadcast(Broadcast b) {
+        bc = b;
+        if (pl.cfg().sidebarAllPersist) pl.store().saveMeta(META, b.encode());
+        for (Player p : Bukkit.getOnlinePlayers()) refresh(p);
+    }
+
+    /** 個人のサイドバー設定(項目が無ければ null)。 */
+    Edit.Layout personal(UUID u) {
+        String s = pl.pref(u, "sidebar");
+        if (s == null) s = pl.cfg().sidebarDefault;
+        if (s == null || s.equalsIgnoreCase("off") || s.equalsIgnoreCase("session")) return null;
+        Items.Parsed ps = Items.parse(pl, s, 8);
+        if (ps.items().isEmpty() || ps.bad() != null) return null;
+        Edit.Layout lo = new Edit.Layout();
+        lo.items = new ArrayList<>(ps.items());
+        lo.title = pl.pref(u, "sidebar.title");
+        String r = pl.pref(u, "sidebar.rows");
+        lo.rows = r != null && Edit.isNum(r) ? Integer.parseInt(r) : pl.cfg().sidebarRows;
+        lo.mode = pl.pref(u, "sidebar.mode");
+        return lo;
+    }
+
+    void savePersonal(UUID u, Edit.Layout lo) {
+        pl.setPref(u, "sidebar", Items.join(lo.items));
+        pl.setPref(u, "sidebar.title", lo.title);
+        pl.setPref(u, "sidebar.rows", lo.rows == pl.cfg().sidebarRows ? null : Integer.toString(lo.rows));
+        pl.setPref(u, "sidebar.mode", lo.mode);
     }
 
     /** 全員向けを終える。個人の状態に戻る。 */
@@ -132,11 +163,15 @@ final class Sidebar implements Listener {
     void refresh(Player p) {
         if (!pl.cfg().sidebarEnabled) { remove(p); return; }
         Broadcast b = activeFor(p);
-        if (b != null) { update(p, b.spec(), b.title(), b.rows()); return; }
+        if (b != null) { update(p, b.spec(), b.title(), b.rows(), b.mode()); return; }
         String s = pl.pref(p.getUniqueId(), "sidebar");
         if (s == null) s = pl.cfg().sidebarDefault;
         if (s == null || s.equalsIgnoreCase("off")) remove(p);
-        else update(p, s, null, pl.cfg().sidebarRows);
+        else {
+            String r = pl.pref(p.getUniqueId(), "sidebar.rows");
+            update(p, s, pl.pref(p.getUniqueId(), "sidebar.title"), r != null && Edit.isNum(r) ? Integer.parseInt(r) : pl.cfg().sidebarRows,
+                    pl.pref(p.getUniqueId(), "sidebar.mode"));
+        }
     }
 
     private void tick() {
@@ -159,7 +194,7 @@ final class Sidebar implements Listener {
 
     private static String entry(int i) { return "§" + Character.forDigit(i, 16) + "§r"; }
 
-    private void update(Player p, String specText, String titleOverride, int rows) {
+    private void update(Player p, String specText, String titleOverride, int rows, String mode) {
         Lang l = pl.lang();
         Component title;
         List<Component> lines = new ArrayList<>();
@@ -176,8 +211,19 @@ final class Sidebar implements Listener {
                 lines.add(l.get("sidebar.session-row", Lang.p("block", e.getKey()), Lang.p("break", e.getValue()[0]), Lang.p("place", e.getValue()[1])));
             }
         } else {
-            Spec s = pl.resolve(specText);
-            if (s == null) { pl.setPref(me, "sidebar", null); remove(p); return; }
+            Items.Parsed ps = Items.parse(pl, specText, 8);
+            if (ps.items().isEmpty() || ps.bad() != null) { pl.setPref(me, "sidebar", null); remove(p); return; }
+            List<Items.Item> its = ps.items();
+            boolean single = its.size() == 1 && its.get(0).label() == null && (mode == null || mode.equals("rank"));
+            if (!single) {
+                title = l.get("sidebar.title", Lang.p("label", titleOverride != null ? titleOverride : Items.labels(its)));
+                if ("rank".equals(mode)) lines.addAll(Items.rankSections(pl, its, Math.max(1, Math.min(rows, (15 - its.size()) / its.size()))));
+                else lines.addAll(Items.selfLines(pl, me, its));
+                while (lines.size() > 15) lines.remove(lines.size() - 1);
+                render(p, title, lines);
+                return;
+            }
+            Spec s = its.get(0).spec();
             Metric m = s.metric();
             title = l.get("sidebar.title", Lang.p("label", titleOverride != null ? titleOverride : s.label()));
             Area pa = null;

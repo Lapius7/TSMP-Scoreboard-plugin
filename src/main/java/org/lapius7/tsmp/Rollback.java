@@ -41,6 +41,7 @@ final class Rollback {
             if (n > max) { l.send(s, "rollback.too-many", Lang.p("count", n), Lang.p("max", max)); return; }
             pending.put(key(s), new Pending(f, n, System.currentTimeMillis() + 30_000, desc));
             l.send(s, "rollback.confirm", Lang.p("count", n), Lang.p("desc", desc));
+            pl.ui().confirmButtons(s, "/tsmp log confirm", "/tsmp log cancel");
         }));
     }
 

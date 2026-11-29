@@ -19,7 +19,7 @@ import java.util.logging.Logger;
 
 /** SQLite 保存。起動時の読み込み以外の I/O は専用の単一スレッドで直列に実行する(メインスレッドでは触らない)。 */
 final class Store {
-    static final int SCHEMA = 3;
+    static final int SCHEMA = 4;
 
     interface Job { void run(Connection c) throws SQLException; }
 
@@ -94,6 +94,14 @@ final class Store {
                 s.execute("UPDATE boards SET spec='zone.' || substr(spec,6) WHERE spec LIKE 'area.%'");
                 s.execute("UPDATE prefs SET v='zone.' || substr(v,6) WHERE v LIKE 'area.%'");
                 s.execute("UPDATE meta SET v='zone.' || substr(v,6) WHERE v LIKE 'area.%'");
+            }
+            if (v < 4) {
+                // v0.4.0: ボードの見た目(見出し・並べ方・更新間隔・大きさ・背景)。既存のボードは既定値のまま動く。
+                s.execute("ALTER TABLE boards ADD COLUMN title TEXT");
+                s.execute("ALTER TABLE boards ADD COLUMN mode TEXT NOT NULL DEFAULT 'rank'");
+                s.execute("ALTER TABLE boards ADD COLUMN interval INTEGER NOT NULL DEFAULT 0");
+                s.execute("ALTER TABLE boards ADD COLUMN scale REAL NOT NULL DEFAULT 1");
+                s.execute("ALTER TABLE boards ADD COLUMN bg INTEGER NOT NULL DEFAULT 110");
             }
             s.execute("INSERT INTO meta(k,v) VALUES('schema','" + SCHEMA + "') ON CONFLICT(k) DO UPDATE SET v=excluded.v");
             c.commit();
@@ -187,10 +195,10 @@ final class Store {
     List<Boards.Board> loadBoards() throws SQLException {
         List<Boards.Board> l = new ArrayList<>();
         try (Statement s = c.createStatement();
-             ResultSet r = s.executeQuery("SELECT id,name,world,x,y,z,yaw,spec,rows FROM boards ORDER BY id")) {
+             ResultSet r = s.executeQuery("SELECT id,name,world,x,y,z,yaw,spec,rows,title,mode,interval,scale,bg FROM boards ORDER BY id")) {
             while (r.next())
                 l.add(new Boards.Board(r.getInt(1), r.getString(2), r.getString(3), r.getDouble(4), r.getDouble(5), r.getDouble(6),
-                        (float) r.getDouble(7), r.getString(8), r.getInt(9)));
+                        (float) r.getDouble(7), r.getString(8), r.getInt(9), r.getString(10), r.getString(11), r.getInt(12), r.getDouble(13), r.getInt(14)));
         }
         return l;
     }
@@ -198,7 +206,7 @@ final class Store {
     void saveBoard(Boards.Board b) {
         submit(con -> {
             try (PreparedStatement ps = con.prepareStatement(
-                    "INSERT OR REPLACE INTO boards(id,name,world,x,y,z,yaw,spec,rows) VALUES(?,?,?,?,?,?,?,?,?)")) {
+                    "INSERT OR REPLACE INTO boards(id,name,world,x,y,z,yaw,spec,rows,title,mode,interval,scale,bg) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
                 ps.setInt(1, b.id());
                 ps.setString(2, b.name());
                 ps.setString(3, b.world());
@@ -206,6 +214,11 @@ final class Store {
                 ps.setDouble(7, b.yaw());
                 ps.setString(8, b.spec());
                 ps.setInt(9, b.rows());
+                ps.setString(10, b.title());
+                ps.setString(11, b.mode());
+                ps.setInt(12, b.interval());
+                ps.setDouble(13, b.scale());
+                ps.setInt(14, b.bg());
                 ps.executeUpdate();
             }
         });

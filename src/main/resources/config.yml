@@ -73,6 +73,10 @@ rollback:
   blocks-per-tick: 500
 
 # ランキングボード(TextDisplay)
+# 1 つの表示(ボード・サイドバー・HUD)に並べられる項目の上限
+display:
+  max-items: 5
+
 boards:
   enabled: true
   interval-seconds: 5      # 更新間隔。チャンクが読み込まれているときだけ更新

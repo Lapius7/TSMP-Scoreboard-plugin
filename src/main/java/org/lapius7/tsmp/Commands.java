@@ -41,11 +41,12 @@ final class Commands implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
-        if (a.length == 0) { help(s, 1); return true; }
+        if (a.length == 0) { pl.ui().help(s, new String[0]); return true; }
         String sub = a[0].toLowerCase(Locale.ROOT);
         String[] r = Arrays.copyOfRange(a, 1, a.length);
         switch (sub) {
-            case "help", "?" -> help(s, r.length > 0 ? num(r[0], 1) : 1);
+            case "help", "?" -> pl.ui().help(s, r);
+            case "ui-cancel" -> l().send(s, "ui.cancelled");
             case "me", "stats" -> { if (need(s, "tsmp.use")) me(s, r); }
             case "top" -> { if (need(s, "tsmp.use")) top(s, r); }
             case "block" -> { if (need(s, "tsmp.use")) block(s, r); }
@@ -74,24 +75,9 @@ final class Commands implements CommandExecutor, TabCompleter {
         return true;
     }
 
-    // ---------- ヘルプ ----------
-    private void help(CommandSender s, int page) {
-        List<String> keys = new ArrayList<>();
-        for (String k : l().raw("help.order").split(",")) {
-            String perm = l().raw("help.perm." + k.trim());
-            if (perm.startsWith("help.perm.") || s.hasPermission(perm)) keys.add(k.trim());
-        }
-        int per = 8, pages = Math.max(1, (keys.size() + per - 1) / per);
-        page = Math.max(1, Math.min(page, pages));
-        l().send(s, "help.header", Lang.p("page", page), Lang.p("pages", pages));
-        for (int i = (page - 1) * per; i < Math.min(keys.size(), page * per); i++)
-            l().send(s, "help.line", Lang.p("usage", l().raw("help.usage." + keys.get(i))), Lang.p("desc", l().raw("help.desc." + keys.get(i))));
-        if (page < pages) l().send(s, "help.next", Lang.p("page", page + 1));
-    }
-
     // ---------- ランキング ----------
     private void top(CommandSender s, String[] a) {
-        if (a.length == 0) { l().send(s, "top.usage"); return; }
+        if (a.length == 0) { usage(s, "top"); return; }
         Spec sp = pl.resolve(a[0]);
         if (sp == null) { pl.badSpec(s, a[0]); return; }
         showTop(s, sp, a.length > 1 ? num(a[1], 1) : 1);
@@ -103,21 +89,26 @@ final class Commands implements CommandExecutor, TabCompleter {
         int pages = Math.max(1, (rank.size() + per - 1) / per);
         page = Math.max(1, Math.min(page, pages));
         l().send(s, "top.header", Lang.p("label", sp.label()), Lang.p("page", page), Lang.p("pages", pages));
-        if (rank.isEmpty()) l().send(s, "top.empty");
+        if (rank.isEmpty()) {
+            l().send(s, "top.empty");
+            pl.ui().next(s, pl.ui().button("ui.b-help", "/tsmp help top", true));
+        }
         for (int i = (page - 1) * per; i < Math.min(rank.size(), page * per); i++) {
             var e = rank.get(i);
+            String nm = pl.nameOf(e.uuid());
             boolean me = s instanceof Player p && p.getUniqueId().equals(e.uuid());
-            l().send(s, me ? "top.row-me" : "top.row", Lang.p("rank", i + 1), Lang.p("name", pl.nameOf(e.uuid())),
+            l().send(s, me ? "top.row-me" : "top.row", Lang.p("rank", i + 1), Lang.c("name", pl.ui().link(nm, "/tsmp me " + nm)),
                     Lang.p("value", pl.value(sp.metric().kind(), e.value())));
         }
         if (s instanceof Player p) {
             int r = pl.counters().rank(sp.metric(), p.getUniqueId());
             if (r > 0) l().send(s, "top.self", Lang.p("rank", r), Lang.p("value", pl.value(sp.metric().kind(), pl.counters().get(sp.metric(), p.getUniqueId()))));
         }
+        pl.ui().pager(s, "/tsmp top " + sp.text(), page, pages);
     }
 
     private void block(CommandSender s, String[] a) {
-        if (a.length == 0) { l().send(s, "block.usage"); return; }
+        if (a.length == 0) { usage(s, "block"); return; }
         boolean placed = a.length > 1 && Kind.of(a[1]) == Kind.PLACE;
         Spec sp = pl.resolve((placed ? "placed." : "block.") + a[0]);
         if (sp == null) { l().send(s, "bad-block", Lang.p("block", a[0])); return; }
@@ -177,10 +168,20 @@ final class Commands implements CommandExecutor, TabCompleter {
     }
 
     // ---------- サイドバー / HUD(自分だけ) ----------
+    /** 「項目,項目」を解釈する。だめなら理由を送って null。 */
+    private List<Items.Item> parseItems(CommandSender s, String text) {
+        Items.Parsed ps = Items.parse(pl, text, pl.cfg().maxItems);
+        if (ps.bad() != null) { pl.badSpec(s, ps.bad()); return null; }
+        if (ps.tooMany()) { l().send(s, "edit.too-many", Lang.p("max", pl.cfg().maxItems)); return null; }
+        if (ps.items().isEmpty()) { pl.badSpec(s, ""); return null; }
+        return ps.items();
+    }
+
     private void sidebar(CommandSender s, String[] a) {
         if (a.length > 0 && a[0].equalsIgnoreCase("all")) { sidebarAll(s, Arrays.copyOfRange(a, 1, a.length)); return; }
         if (!(s instanceof Player p)) { l().send(s, "player-only"); return; }
         if (!pl.cfg().sidebarEnabled) { l().send(s, "sidebar.disabled"); return; }
+        if (a.length > 0 && a[0].equalsIgnoreCase("edit")) { sidebarEdit(p, Arrays.copyOfRange(a, 1, a.length)); return; }
         UUID u = p.getUniqueId();
         var bc = pl.sidebar().broadcast();
         String cur = pl.pref(u, "sidebar");
@@ -189,7 +190,7 @@ final class Commands implements CommandExecutor, TabCompleter {
         boolean bcShown = bc != null && !pl.sidebar().hiddenBy(p);
         String want;
         if (a.length == 0) want = (on || bcShown) ? "off" : "mined";
-        else want = a[0].toLowerCase(Locale.ROOT).equals("on") ? (on ? cur : "mined") : a[0];
+        else want = a[0].toLowerCase(Locale.ROOT).equals("on") ? (on ? cur : "mined") : String.join(",", a);
         if (bcShown && want.equalsIgnoreCase("off")) {
             // 全員向けの表示中: 個人設定は書き換えず、この放送だけ隠す
             if (!pl.cfg().sidebarAllHide) { l().send(s, "sidebar.all-locked"); return; }
@@ -198,21 +199,35 @@ final class Commands implements CommandExecutor, TabCompleter {
             l().send(s, "sidebar.all-hidden");
             return;
         }
-        if (!want.equalsIgnoreCase("off") && !want.equalsIgnoreCase("session") && pl.resolve(want) == null) {
-            pl.badSpec(s, want);
-            return;
+        boolean off = want.equalsIgnoreCase("off"), session = want.equalsIgnoreCase("session");
+        String store = want.toLowerCase(Locale.ROOT);
+        if (!off && !session) {
+            var items = parseItems(s, want);
+            if (items == null) return;
+            store = Items.join(items);
         }
-        boolean off = want.equalsIgnoreCase("off");
         if (bcShown && !off) {
             if (!pl.cfg().sidebarAllHide) { l().send(s, "sidebar.all-locked"); return; }
             pl.sidebar().setHidden(p, true);
         }
-        pl.setPref(u, "sidebar", off || want.equalsIgnoreCase("session") ? want.toLowerCase(Locale.ROOT) : pl.resolve(want).text());
+        pl.setPref(u, "sidebar", store);
+        if (!off) { pl.setPref(u, "sidebar.title", null); pl.setPref(u, "sidebar.rows", null); pl.setPref(u, "sidebar.mode", null); }
         pl.sidebar().refresh(p);
-        l().send(s, off ? "sidebar.off" : "sidebar.on", Lang.p("spec", want));
+        l().send(s, off ? "sidebar.off" : "sidebar.on", Lang.p("spec", store));
     }
 
-    /** /tsmp sidebar all <項目> [タイトル] [world:<ワールド>] [zone:<ゾーン>] [rows:n] | off */
+    /** /tsmp sidebar edit <操作> ... (自分のサイドバーだけ) */
+    private void sidebarEdit(Player p, String[] r) {
+        if (r.length == 0) { usage(p, "sidebar-edit"); return; }
+        Edit.Layout lo = pl.sidebar().personal(p.getUniqueId());
+        if (lo == null) { lo = new Edit.Layout(); lo.rows = pl.cfg().sidebarRows; }
+        if (!Edit.apply(pl, p, lo, Edit.Target.SIDEBAR, r)) return;
+        pl.sidebar().savePersonal(p.getUniqueId(), lo);
+        pl.sidebar().refresh(p);
+        l().send(p, "edit.done", Lang.p("what", l().plain("ui.w-sidebar")), Lang.p("items", Items.join(lo.items)));
+    }
+
+    /** /tsmp sidebar all <項目,…> [タイトル] [world:<ワールド>] [zone:<ゾーン>] [rows:n] [mode:m] | edit ... | off */
     private void sidebarAll(CommandSender s, String[] a) {
         if (!need(s, "tsmp.sidebar.all")) return;
         if (!pl.cfg().sidebarEnabled) { l().send(s, "sidebar.disabled"); return; }
@@ -224,9 +239,29 @@ final class Commands implements CommandExecutor, TabCompleter {
             if (pl.cfg().sidebarAllAnnounce) announceAll(s, "sidebar.all-announce-stop");
             return;
         }
+        if (a[0].equalsIgnoreCase("edit")) {
+            var b = pl.sidebar().broadcast();
+            if (b == null) { l().send(s, "edit.no-broadcast"); return; }
+            if (a.length < 2) { usage(s, "sidebar-all-edit"); return; }
+            Items.Parsed ps = Items.parse(pl, b.spec(), 8);
+            Edit.Layout lo = new Edit.Layout();
+            lo.items = new ArrayList<>(ps.items());
+            lo.title = b.title();
+            lo.rows = b.rows();
+            lo.mode = b.mode();
+            if (!Edit.apply(pl, s, lo, Edit.Target.SIDEBAR, Arrays.copyOfRange(a, 1, a.length))) return;
+            pl.sidebar().updateBroadcast(new Sidebar.Broadcast(b.id(), Items.join(lo.items), lo.title, lo.rows, b.world(), b.area(), b.by(), lo.mode));
+            l().send(s, "edit.done", Lang.p("what", l().plain("ui.w-sidebar-all")), Lang.p("items", Items.join(lo.items)));
+            return;
+        }
         String specText = a[0];
-        if (!specText.equalsIgnoreCase("session") && pl.resolve(specText) == null) { pl.badSpec(s, specText); return; }
-        String world = null, area = null;
+        String stored = "session";
+        if (!specText.equalsIgnoreCase("session")) {
+            var items = parseItems(s, specText);
+            if (items == null) return;
+            stored = Items.join(items);
+        }
+        String world = null, area = null, mode = null;
         int rows = pl.cfg().sidebarRows;
         StringBuilder title = new StringBuilder();
         for (int i = 1; i < a.length; i++) {
@@ -242,15 +277,17 @@ final class Commands implements CommandExecutor, TabCompleter {
             } else if (lt.startsWith("rows:")) {
                 if (!isPlainNum(t.substring(5)) || Integer.parseInt(t.substring(5)) < 1 || Integer.parseInt(t.substring(5)) > 14) { l().send(s, "sidebar.all-bad-rows"); return; }
                 rows = Integer.parseInt(t.substring(5));
+            } else if (lt.startsWith("mode:")) {
+                mode = lt.substring(5);
+                if (!Edit.Target.SIDEBAR.modes.contains(mode)) { l().send(s, "edit.bad-mode", Lang.p("mode", mode), Lang.p("modes", String.join(", ", Edit.Target.SIDEBAR.modes))); return; }
             } else {
                 if (title.length() > 0) title.append(' ');
                 title.append(t);
             }
         }
-        String stored = specText.equalsIgnoreCase("session") ? "session" : pl.resolve(specText).text();
-        var b = new Sidebar.Broadcast(System.currentTimeMillis(), stored, title.length() == 0 ? null : title.toString(), rows, world, area, s.getName());
+        var b = new Sidebar.Broadcast(System.currentTimeMillis(), stored, title.length() == 0 ? null : title.toString(), rows, world, area, s.getName(), mode);
         pl.sidebar().startBroadcast(b);
-        l().send(s, "sidebar.all-started", Lang.p("spec", specText));
+        l().send(s, "sidebar.all-started", Lang.p("spec", stored));
         if (pl.cfg().sidebarAllAnnounce) announceAll(s, "sidebar.all-announce-start");
     }
 
@@ -260,25 +297,45 @@ final class Commands implements CommandExecutor, TabCompleter {
 
     private void hud(CommandSender s, String[] a) {
         if (!(s instanceof Player p)) { l().send(s, "player-only"); return; }
-        String cur = pl.hud().mode(p.getUniqueId());
+        UUID u = p.getUniqueId();
+        if (a.length > 0 && a[0].equalsIgnoreCase("edit")) {
+            String[] r = Arrays.copyOfRange(a, 1, a.length);
+            if (r.length == 0) { usage(s, "hud-edit"); return; }
+            if (r[0].equalsIgnoreCase("reset")) { pl.hud().saveLayout(u, null); l().send(s, "hud.reset"); return; }
+            Edit.Layout lo = pl.hud().layout(u);
+            if (lo == null) lo = new Edit.Layout();
+            if (!Edit.apply(pl, s, lo, Edit.Target.HUD, r)) return;
+            pl.hud().saveLayout(u, lo);
+            if (pl.hud().mode(u).equals("off")) pl.setPref(u, "hud", "actionbar");
+            l().send(s, "hud.set-items", Lang.p("items", Items.join(lo.items)));
+            return;
+        }
+        String cur = pl.hud().mode(u);
         String want = a.length == 0 ? (cur.equals("off") ? "actionbar" : "off") : a[0].toLowerCase(Locale.ROOT);
         if (want.equals("on")) want = "actionbar";
-        if (!List.of("off", "actionbar", "bossbar").contains(want)) { l().send(s, "hud.usage"); return; }
-        pl.setPref(p.getUniqueId(), "hud", want);
+        if (!List.of("off", "actionbar", "bossbar").contains(want)) { usage(s, "hud"); return; }
+        pl.setPref(u, "hud", want);
         l().send(s, "hud." + want);
     }
 
     // ---------- エリア ----------
+    private String zsub = "info", psub = "info";
+
     private void area(CommandSender s, String[] a) {
         String sub = a.length == 0 ? "list" : a[0].toLowerCase(Locale.ROOT);
+        zsub = sub.equals("progress") ? "info" : sub.equals("remove") ? "delete" : sub.equals("here") ? "inside" : sub;
         String[] r = a.length == 0 ? a : Arrays.copyOfRange(a, 1, a.length);
         switch (sub) {
             case "list" -> {
                 if (!need(s, "tsmp.use")) return;
-                if (pl.zones().isEmpty()) { l().send(s, "zone.none"); return; }
+                if (pl.zones().isEmpty()) {
+                    l().send(s, "zone.none");
+                    if (can(s, "tsmp.area")) pl.ui().next(s, pl.ui().button("ui.b-create-zone", "/tsmp zone create ", false));
+                    return;
+                }
                 l().send(s, "zone.list-header", Lang.p("count", pl.zones().size()));
                 for (Area x : pl.zones())
-                    l().send(s, x.owner() == 0 ? "zone.list-row" : "zone.list-row-owned", Lang.p("owner", ownerName(x)), Lang.p("name", x.name()), Lang.p("type", pl.cfg().type(x.type()).label()),
+                    l().send(s, x.owner() == 0 ? "zone.list-row" : "zone.list-row-owned", Lang.p("owner", ownerName(x)), Lang.c("name", pl.ui().link(x.name(), "/tsmp zone info " + x.name())), Lang.p("type", pl.cfg().type(x.type()).label()),
                             Lang.p("world", x.world()), Lang.p("volume", pl.value(Kind.PLACE, x.volume())),
                             Lang.p("pct", String.format("%.1f", pl.progress().info(x).pct())));
             }
@@ -370,7 +427,7 @@ final class Commands implements CommandExecutor, TabCompleter {
                 if (!need(s, "tsmp.area")) return;
                 Area x = needArea(s, r, 0);
                 if (x == null) return;
-                if (r.length < 2 || !r[1].equalsIgnoreCase("confirm")) { l().send(s, "confirm-needed", Lang.p("cmd", "/tsmp zone reset " + x.name() + " confirm")); return; }
+                if (r.length < 2 || !r[1].equalsIgnoreCase("confirm")) { pl.ui().confirm(s, "/tsmp zone reset " + x.name() + " confirm"); return; }
                 pl.clearScope('A', x.id());
                 l().send(s, "zone.reset", Lang.p("name", x.name()));
             }
@@ -378,7 +435,7 @@ final class Commands implements CommandExecutor, TabCompleter {
                 if (!need(s, "tsmp.area")) return;
                 Area x = needArea(s, r, 0);
                 if (x == null) return;
-                if (r.length < 2 || !r[1].equalsIgnoreCase("confirm")) { l().send(s, "confirm-needed", Lang.p("cmd", "/tsmp zone delete " + x.name() + " confirm")); return; }
+                if (r.length < 2 || !r[1].equalsIgnoreCase("confirm")) { pl.ui().confirm(s, "/tsmp zone delete " + x.name() + " confirm"); return; }
                 var detached = pl.removeArea(x);
                 l().send(s, "zone.deleted", Lang.p("name", x.name()));
                 for (Project dp : detached) l().send(s, "zone.detached", Lang.p("project", dp.name), Lang.p("name", x.name()));
@@ -387,18 +444,15 @@ final class Commands implements CommandExecutor, TabCompleter {
         }
     }
 
-    /** 使い方と例を送る。キーは lang.yml の usage.<key>.u / usage.<key>.e。 */
-    private void usage(CommandSender s, String key) {
-        l().send(s, "usage.head", Lang.p("usage", l().raw("usage." + key + ".u")));
-        l().send(s, "usage.example", Lang.p("example", l().raw("usage." + key + ".e")));
-    }
+    /** 使い方の誤り: 見出し + 使えるサブコマンドの一覧(クリックで入力)+ 実在する名前での例。 */
+    private void usage(CommandSender s, String key) { pl.ui().usage(s, key); }
 
     private String list(java.util.Collection<String> c) {
         return c.isEmpty() ? l().plain("spec.none") : c.stream().sorted(String.CASE_INSENSITIVE_ORDER).collect(Collectors.joining(", "));
     }
 
     private Area needArea(CommandSender s, String[] r, int i) {
-        if (r.length <= i) { usage(s, "zone"); return null; }
+        if (r.length <= i) { usage(s, "zone-" + zsub); return null; }
         Area x = pl.zone(r[i]);
         if (x == null) l().send(s, "zone.not-found", Lang.p("name", r[i]), Lang.p("list", list(areaNames())));
         return x;
@@ -448,6 +502,7 @@ final class Commands implements CommandExecutor, TabCompleter {
         Area x = Area.of(pl.newAreaId(), name, world, c[0], c[1], c[2], c[3], c[4], c[5], type, s.getName(), System.currentTimeMillis(), 0);
         pl.putArea(x);
         l().send(s, "zone.created", Lang.p("name", name), Lang.p("volume", pl.value(Kind.PLACE, x.volume())), Lang.p("type", pl.cfg().type(type).label()));
+        pl.ui().next(s, pl.ui().button("ui.b-info", "/tsmp zone info " + name, true), pl.ui().button("ui.b-list", "/tsmp zone list", true));
     }
 
     private void areaRedefine(CommandSender s, String[] r) {
@@ -483,12 +538,18 @@ final class Commands implements CommandExecutor, TabCompleter {
 
     private void project(CommandSender s, String[] a) {
         String sub = a.length == 0 ? "list" : a[0].toLowerCase(Locale.ROOT);
+        psub = sub.equals("members") ? "report" : sub.equals("stop") ? "end" : sub.equals("remove") ? "delete" : sub;
         String[] r = a.length == 0 ? a : Arrays.copyOfRange(a, 1, a.length);
         switch (sub) {
             case "list" -> {
                 if (!need(s, "tsmp.use")) return;
-                if (pl.projects().isEmpty()) { l().send(s, "project.none"); return; }
-                for (Project p : pl.projects()) l().send(s, "project.list-row", Lang.p("name", p.name), Lang.p("state", l().plain(stateKey(p))),
+                if (pl.projects().isEmpty()) {
+                    l().send(s, "project.none");
+                    if (can(s, "tsmp.project")) pl.ui().next(s, pl.ui().button("ui.b-create-project", "/tsmp project create ", false));
+                    return;
+                }
+                pl.ui().heading(s, l().plain("ui.t-project-list"));
+                for (Project p : pl.projects()) l().send(s, "project.list-row", Lang.c("name", pl.ui().link(p.name, "/tsmp project info " + p.name)), Lang.p("state", l().plain(stateKey(p))),
                         Lang.p("area", scopeText(p)),
                         Lang.p("since", p.created() ? "-" : pl.whenFull(p.startedAt)), Lang.p("people", pl.counters().sorted(new Metric('P', p.id, Kind.PLACE, Metric.ALL)).size()));
             }
@@ -503,12 +564,13 @@ final class Commands implements CommandExecutor, TabCompleter {
                 p.endedAt = System.currentTimeMillis();
                 pl.putProject(p);
                 l().send(s, "project.ended", Lang.p("name", p.name), Lang.p("time", pl.dur(p.endedAt - p.startedAt)));
+                pl.ui().next(s, pl.ui().button("ui.b-top", "/tsmp project top " + p.name + " place", true), pl.ui().button("ui.b-start", "/tsmp project start " + p.name, false));
             }
             case "reset" -> {
                 if (!need(s, "tsmp.project")) return;
                 Project p = needProject(s, r);
                 if (p == null) return;
-                if (r.length < 2 || !r[1].equalsIgnoreCase("confirm")) { l().send(s, "confirm-needed", Lang.p("cmd", "/tsmp project reset " + p.name + " confirm")); return; }
+                if (r.length < 2 || !r[1].equalsIgnoreCase("confirm")) { pl.ui().confirm(s, "/tsmp project reset " + p.name + " confirm"); return; }
                 pl.clearScope('P', p.id);
                 if (!p.created()) p.startedAt = System.currentTimeMillis();
                 pl.putProject(p);
@@ -520,7 +582,7 @@ final class Commands implements CommandExecutor, TabCompleter {
                 if (p == null) return;
                 if (r.length < 2 || !r[1].equalsIgnoreCase("confirm")) {
                     l().send(s, "project.delete-warn", Lang.p("name", p.name), Lang.p("count", pl.rangesOf(p).stream().filter(x -> x.owner() == p.id).count()));
-                    l().send(s, "confirm-needed", Lang.p("cmd", "/tsmp project delete " + p.name + " confirm"));
+                    pl.ui().confirm(s, "/tsmp project delete " + p.name + " confirm");
                     return;
                 }
                 pl.removeProject(p);
@@ -586,7 +648,10 @@ final class Commands implements CommandExecutor, TabCompleter {
         Project p = new Project(pl.newProjectId(), name, all, link == null ? new int[0] : new int[]{link.id()}, 0, 0);
         pl.putProject(p);
         l().send(s, "project.created", Lang.p("name", p.name), Lang.p("area", scopeText(p)));
-        if (!p.counting()) l().send(s, "project.created-next", Lang.p("name", p.name));
+        if (!p.counting()) {
+            l().send(s, "project.created-next", Lang.p("name", p.name));
+            pl.ui().next(s, pl.ui().button("ui.b-add-range", "/tsmp project area " + p.name + " add ", false), pl.ui().button("ui.b-start", "/tsmp project start " + p.name, false));
+        }
         else l().send(s, "project.created-start", Lang.p("name", p.name));
     }
 
@@ -614,6 +679,7 @@ final class Commands implements CommandExecutor, TabCompleter {
         pl.putProject(ex);
         if (resume) l().send(s, "project.resumed", Lang.p("name", ex.name));
         else l().send(s, "project.started", Lang.p("name", ex.name), Lang.p("area", scopeText(ex)));
+        pl.ui().next(s, pl.ui().button("ui.b-top", "/tsmp project top " + ex.name + " place", true), pl.ui().button("ui.b-end", "/tsmp project end " + ex.name, false), pl.ui().button("ui.b-info", "/tsmp project info " + ex.name, true));
     }
 
     /** /tsmp project area <プロジェクト> <add|link|remove|list|all> ... */
@@ -675,6 +741,8 @@ final class Commands implements CommandExecutor, TabCompleter {
                 var all = pl.rangesOf(p);
                 l().send(s, "project.range-added", Lang.p("project", p.name), Lang.p("no", all.size()), Lang.p("volume", pl.value(Kind.PLACE, na.volume())),
                         Lang.p("count", all.size()), Lang.p("total", pl.value(Kind.PLACE, rangeTotal(all))));
+                if (p.created()) pl.ui().next(s, pl.ui().button("ui.b-start", "/tsmp project start " + p.name, false), pl.ui().button("ui.b-add-range", "/tsmp project area " + p.name + " add ", false));
+                else pl.ui().next(s, pl.ui().button("ui.b-list", "/tsmp project area " + p.name + " list", true));
             }
             case "link" -> {
                 if (x.length < 1) { usage(s, "project-area-link"); return; }
@@ -700,7 +768,7 @@ final class Commands implements CommandExecutor, TabCompleter {
                 boolean own = a.owner() == p.id;
                 if (x.length < 2 || !x[1].equalsIgnoreCase("confirm")) {
                     l().send(s, own ? "project.range-remove-warn" : "project.range-unlink-warn", Lang.p("no", no), Lang.p("name", a.name()));
-                    l().send(s, "confirm-needed", Lang.p("cmd", "/tsmp project area " + p.name + " remove " + no + " confirm"));
+                    pl.ui().confirm(s, "/tsmp project area " + p.name + " remove " + no + " confirm");
                     return;
                 }
                 if (own) pl.removeArea(a);
@@ -759,7 +827,7 @@ final class Commands implements CommandExecutor, TabCompleter {
     }
 
     private Project needProject(CommandSender s, String[] r) {
-        if (r.length < 1) { usage(s, "project"); return null; }
+        if (r.length < 1) { usage(s, "project-" + psub); return null; }
         Project p = pl.project(r[0]);
         if (p == null) l().send(s, "project.not-found", Lang.p("name", r[0]), Lang.p("list", list(projectNames())));
         return p;
@@ -816,7 +884,7 @@ final class Commands implements CommandExecutor, TabCompleter {
                 }
             }
         }
-        if (needScope && !scoped) { l().send(s, "log.need-scope"); return null; }
+        if (needScope && !scoped) { l().send(s, "log.need-scope"); usage(s, "log-lookup"); return null; }
         var f = new BlockLog.Filter(who, world, box == null ? 0 : box[0], box == null ? 0 : box[1], box == null ? 0 : box[2],
                 box == null ? 0 : box[3], box == null ? 0 : box[4], box == null ? 0 : box[5], box != null, since, 0);
         return new Parsed(f, String.join(" ", d), page);
@@ -849,11 +917,14 @@ final class Commands implements CommandExecutor, TabCompleter {
                 pl.blockLog().search(p.f(), per, (p.page() - 1) * per).whenComplete((rows, err) -> Bukkit.getScheduler().runTask(pl, () -> {
                     if (err != null) { l().send(s, "rollback.error", Lang.p("error", err.getMessage())); return; }
                     l().send(s, "log.header", Lang.p("page", p.page()), Lang.p("desc", p.desc()));
-                    if (rows.isEmpty()) l().send(s, "log.empty");
+                    if (rows.isEmpty()) { l().send(s, "log.empty"); pl.ui().next(s, pl.ui().button("ui.b-help", "/tsmp help log", true)); }
                     for (var row : rows)
-                        l().send(s, row.isBreak() ? "log.row-break" : "log.row-place", Lang.p("time", pl.when(row.ts())), Lang.p("name", pl.nameOf(row.uuid())),
+                        l().send(s, row.isBreak() ? "log.row-break" : "log.row-place", Lang.p("time", pl.when(row.ts())), Lang.c("name", pl.ui().link(pl.nameOf(row.uuid()), "/tsmp me " + pl.nameOf(row.uuid()))),
                                 Lang.p("block", blockName(row.isBreak() ? row.oldData() : row.newData())),
                                 Lang.p("pos", row.world() + " " + row.x() + "," + row.y() + "," + row.z()));
+                    var keep = new ArrayList<String>();
+                    for (int i = 0; i < r.length; i++) if (!(i == r.length - 1 && isPlainNum(r[i]))) keep.add(r[i]);
+                    pl.ui().pager(s, "/tsmp log lookup " + String.join(" ", keep), p.page(), rows.size() >= per ? p.page() + 1 : p.page());
                 }));
             }
             case "rollback", "rb" -> {
@@ -870,7 +941,7 @@ final class Commands implements CommandExecutor, TabCompleter {
                         l().send(s, "log.stats", Lang.p("rows", err != null ? "?" : n), Lang.p("queued", pl.blockLog().queued()),
                                 Lang.p("days", pl.cfg().logRetentionDays), Lang.p("max", pl.cfg().logMaxRows))));
             }
-            default -> l().send(s, "log.usage");
+            default -> usage(s, "log");
         }
     }
 
@@ -881,64 +952,142 @@ final class Commands implements CommandExecutor, TabCompleter {
     }
 
     // ---------- ボード ----------
+    private Boards.Board boardArg(CommandSender s, String[] r) { return boardArg(s, r, null); }
+
+    private Boards.Board boardArg(CommandSender s, String[] r, String usageKey) {
+        if (r.length == 0 && usageKey != null) { usage(s, usageKey); return null; }
+        var b = r.length > 0 ? pl.boards().find(r[0]) : null;
+        if (b == null) l().send(s, "board.not-found", Lang.p("name", r.length > 0 ? r[0] : "-"),
+                Lang.p("list", list(pl.boards().list().stream().map(Boards.Board::name).toList())));
+        return b;
+    }
+
+    private String boardPos(Boards.Board b) { return b.world() + " " + (int) b.x() + "," + (int) b.y() + "," + (int) b.z(); }
+
     private void board(CommandSender s, String[] a) {
         String sub = a.length == 0 ? "list" : a[0].toLowerCase(Locale.ROOT);
         String[] r = a.length == 0 ? a : Arrays.copyOfRange(a, 1, a.length);
         switch (sub) {
             case "list" -> {
                 if (!need(s, "tsmp.use")) return;
-                if (pl.boards().list().isEmpty()) { l().send(s, "board.none"); return; }
+                if (pl.boards().list().isEmpty()) {
+                    l().send(s, "board.none");
+                    if (can(s, "tsmp.board")) pl.ui().next(s, pl.ui().button("ui.b-create-board", "/tsmp board create ", false));
+                    return;
+                }
+                pl.ui().heading(s, l().plain("ui.t-board-list"));
+                l().send(s, "board.list-head");
                 for (var b : pl.boards().list())
-                    l().send(s, "board.list-row", Lang.p("name", b.name()), Lang.p("spec", b.spec()),
-                            Lang.p("pos", b.world() + " " + (int) b.x() + "," + (int) b.y() + "," + (int) b.z()));
+                    l().send(s, "board.list-row", Lang.c("name", pl.ui().link(b.name(), "/tsmp board info " + b.name(), "/tsmp board info " + b.name())),
+                            Lang.p("items", b.spec()), Lang.p("mode", b.mode()), Lang.p("rows", b.rows()), Lang.p("pos", boardPos(b)));
+            }
+            case "info" -> {
+                if (!need(s, "tsmp.use")) return;
+                var b = boardArg(s, r, "board-info");
+                if (b == null) return;
+                pl.ui().heading(s, b.name());
+                Items.Parsed ps = Items.parse(pl, b.spec(), 8);
+                int i = 1;
+                l().send(s, "board.info-row", Lang.p("key", l().plain("board.k-items")), Lang.p("value", String.valueOf(ps.items().size())));
+                for (var it : ps.items()) l().send(s, "board.info-item", Lang.p("no", i++), Lang.p("item", it.label() == null ? it.spec().text() : it.label() + "=" + it.spec().text()));
+                l().send(s, "board.info-row", Lang.p("key", l().plain("board.k-mode")), Lang.p("value", b.mode()));
+                l().send(s, "board.info-row", Lang.p("key", l().plain("board.k-rows")), Lang.p("value", b.rows()));
+                l().send(s, "board.info-row", Lang.p("key", l().plain("board.k-title")), Lang.p("value", b.title() == null ? l().plain("board.default") : b.title()));
+                l().send(s, "board.info-row", Lang.p("key", l().plain("board.k-interval")), Lang.p("value", b.interval() <= 0 ? l().plain("board.default") : l().str("board.secs", "n", b.interval())));
+                l().send(s, "board.info-row", Lang.p("key", l().plain("board.k-pos")), Lang.p("value", boardPos(b)));
+                l().send(s, "board.info-row", Lang.p("key", l().plain("board.k-scale")), Lang.p("value", b.scale()));
+                l().send(s, "board.info-row", Lang.p("key", l().plain("board.k-bg")), Lang.p("value", b.bg()));
+                if (can(s, "tsmp.board")) pl.ui().next(s, pl.ui().button("ui.b-edit", "/tsmp board edit " + b.name() + " ", false), pl.ui().button("ui.b-list", "/tsmp board list", true));
             }
             case "create" -> {
                 if (!need(s, "tsmp.board")) return;
                 if (!(s instanceof Player p)) { l().send(s, "player-only"); return; }
-                if (r.length < 2) { l().send(s, "board.usage"); return; }
+                if (r.length < 2) { usage(s, "board-create"); return; }
                 if (!TsmpPlugin.NAME.matcher(r[0]).matches()) { l().send(s, "bad-name"); return; }
                 if (pl.boards().find(r[0]) != null) { l().send(s, "board.exists", Lang.p("name", r[0])); return; }
-                Spec sp = pl.resolve(r[1]);
-                if (sp == null) { pl.badSpec(s, r[1]); return; }
+                var items = parseItems(s, r[1]);
+                if (items == null) return;
                 int rows = r.length > 2 ? Math.max(1, Math.min(20, num(r[2], 10))) : 10;
                 Location lo = p.getLocation().add(0, 1.5, 0);
-                pl.boards().create(r[0], lo, sp.text(), rows);
+                String stored = Items.join(items);
+                pl.boards().create(r[0], lo, stored, rows);
                 pl.boards().refreshNow();
-                l().send(s, "board.created", Lang.p("name", r[0]));
+                l().send(s, "board.created", Lang.p("name", r[0]), Lang.p("items", stored));
+                pl.ui().next(s, pl.ui().button("ui.b-edit", "/tsmp board edit " + r[0] + " ", false), pl.ui().button("ui.b-info", "/tsmp board info " + r[0], true));
+            }
+            case "edit" -> {
+                if (!need(s, "tsmp.board")) return;
+                var b = boardArg(s, r, "board-edit");
+                if (b == null) return;
+                String[] ops = Arrays.copyOfRange(r, 1, r.length);
+                if (ops.length == 0) { usage(s, "board-edit"); return; }
+                if (ops[0].equalsIgnoreCase("here")) {
+                    if (!(s instanceof Player p)) { l().send(s, "player-only"); return; }
+                    pl.boards().put(b.withPos(p.getLocation().add(0, 1.5, 0)));
+                    pl.boards().refreshNow();
+                    l().send(s, "board.moved", Lang.p("name", b.name()));
+                    return;
+                }
+                Edit.Layout lo = new Edit.Layout();
+                lo.items = new ArrayList<>(Items.parse(pl, b.spec(), 8).items());
+                lo.title = b.title(); lo.rows = b.rows(); lo.mode = b.mode();
+                lo.interval = b.interval(); lo.scale = b.scale(); lo.bg = b.bg();
+                if (!Edit.apply(pl, s, lo, Edit.Target.BOARD, ops)) return;
+                var nb = b.withSpec(Items.join(lo.items)).withRows(lo.rows).withTitle(lo.title).withMode(lo.mode)
+                        .withInterval(lo.interval).withScale(lo.scale).withBg(lo.bg);
+                pl.boards().put(nb);
+                pl.boards().refreshNow();
+                l().send(s, "board.updated", Lang.p("name", b.name()), Lang.p("items", nb.spec()));
+                pl.ui().next(s, pl.ui().button("ui.b-info", "/tsmp board info " + b.name(), true));
+            }
+            case "clone" -> {
+                if (!need(s, "tsmp.board")) return;
+                if (!(s instanceof Player p)) { l().send(s, "player-only"); return; }
+                var b = boardArg(s, r, "board-clone");
+                if (b == null) return;
+                if (r.length < 2) { usage(s, "board-clone"); return; }
+                if (!TsmpPlugin.NAME.matcher(r[1]).matches()) { l().send(s, "bad-name"); return; }
+                if (pl.boards().find(r[1]) != null) { l().send(s, "board.exists", Lang.p("name", r[1])); return; }
+                pl.boards().clone(b, r[1], p.getLocation().add(0, 1.5, 0));
+                pl.boards().refreshNow();
+                l().send(s, "board.cloned", Lang.p("src", b.name()), Lang.p("name", r[1]));
             }
             case "remove", "delete" -> {
                 if (!need(s, "tsmp.board")) return;
-                var b = r.length > 0 ? pl.boards().find(r[0]) : null;
-                if (b == null) { l().send(s, "board.not-found", Lang.p("name", r.length > 0 ? r[0] : "-")); return; }
+                var b = boardArg(s, r, "board-remove");
+                if (b == null) return;
+                if (r.length < 2 || !r[1].equalsIgnoreCase("confirm")) { pl.ui().confirm(s, "/tsmp board remove " + b.name() + " confirm"); return; }
                 pl.boards().remove(b);
                 l().send(s, "board.removed", Lang.p("name", b.name()));
             }
             case "move" -> {
                 if (!need(s, "tsmp.board")) return;
                 if (!(s instanceof Player p)) { l().send(s, "player-only"); return; }
-                var b = r.length > 0 ? pl.boards().find(r[0]) : null;
-                if (b == null) { l().send(s, "board.not-found", Lang.p("name", r.length > 0 ? r[0] : "-")); return; }
-                Location lo = p.getLocation().add(0, 1.5, 0);
-                pl.boards().put(new Boards.Board(b.id(), b.name(), lo.getWorld().getName(), lo.getX(), lo.getY(), lo.getZ(), lo.getYaw(), b.spec(), b.rows()));
+                var b = boardArg(s, r);
+                if (b == null) return;
+                pl.boards().put(b.withPos(p.getLocation().add(0, 1.5, 0)));
                 pl.boards().refreshNow();
                 l().send(s, "board.moved", Lang.p("name", b.name()));
             }
             case "set" -> {
                 if (!need(s, "tsmp.board")) return;
-                var b = r.length > 0 ? pl.boards().find(r[0]) : null;
-                if (b == null) { l().send(s, "board.not-found", Lang.p("name", r.length > 0 ? r[0] : "-")); return; }
-                Spec sp = r.length > 1 ? pl.resolve(r[1]) : null;
-                if (sp == null) { pl.badSpec(s, r.length > 1 ? r[1] : "-"); return; }
-                pl.boards().put(new Boards.Board(b.id(), b.name(), b.world(), b.x(), b.y(), b.z(), b.yaw(), sp.text(), r.length > 2 ? num(r[2], b.rows()) : b.rows()));
+                var b = boardArg(s, r);
+                if (b == null) return;
+                if (r.length < 2) { usage(s, "board-edit"); return; }
+                var items = parseItems(s, r[1]);
+                if (items == null) return;
+                var nb = b.withSpec(Items.join(items));
+                if (r.length > 2) nb = nb.withRows(Math.max(1, Math.min(20, num(r[2], b.rows()))));
+                pl.boards().put(nb);
                 pl.boards().refreshNow();
-                l().send(s, "board.updated", Lang.p("name", b.name()));
+                l().send(s, "board.updated", Lang.p("name", b.name()), Lang.p("items", nb.spec()));
             }
             case "refresh" -> {
                 if (!need(s, "tsmp.board")) return;
                 pl.boards().refreshNow();
                 l().send(s, "board.refreshed");
             }
-            default -> l().send(s, "board.usage");
+            default -> usage(s, "board");
         }
     }
 
@@ -1058,7 +1207,11 @@ final class Commands implements CommandExecutor, TabCompleter {
             }
             case "session" -> { return n == 1 && can(s, "tsmp.use") ? f(List.of("reset"), cur) : List.of(); }
             case "sidebar", "sb" -> { return tabSidebar(s, a, n, cur); }
-            case "hud" -> { return n == 1 && can(s, "tsmp.use") ? f(List.of("off", "on", "actionbar", "bossbar"), cur) : List.of(); }
+            case "hud" -> {
+                if (!can(s, "tsmp.use")) return List.of();
+                if (n == 1) return f(List.of("off", "on", "actionbar", "bossbar", "edit"), cur);
+                return a[1].equalsIgnoreCase("edit") ? tabEdit(Edit.Target.HUD, a, 2, n, cur) : List.of();
+            }
             case "zone" -> { return tabArea(s, a, n, cur); }
             case "project" -> { return tabProject(s, a, n, cur); }
             case "log" -> { return tabLog(s, a, n, cur); }
@@ -1077,27 +1230,31 @@ final class Commands implements CommandExecutor, TabCompleter {
         if (!can(s, "tsmp.use")) return List.of();
         boolean all = can(s, "tsmp.sidebar.all");
         if (n == 1) {
-            List<String> l = new ArrayList<>(List.of("off", "on", "session"));
+            List<String> l = new ArrayList<>(List.of("off", "on", "session", "edit"));
             if (all) l.add("all");
-            l.addAll(pl.specCandidates());
+            l.addAll(tabItems(cur));
             return f(l, cur);
         }
+        if (a[1].equalsIgnoreCase("edit")) return tabEdit(Edit.Target.SIDEBAR, a, 2, n, cur);
         if (!a[1].equalsIgnoreCase("all") || !all) return List.of();
         if (n == 2) {
-            List<String> l = new ArrayList<>(List.of("off", "session"));
-            l.addAll(pl.specCandidates());
+            List<String> l = new ArrayList<>(List.of("off", "session", "edit"));
+            l.addAll(tabItems(cur));
             return f(l, cur);
         }
+        if (a[2].equalsIgnoreCase("edit")) return tabEdit(Edit.Target.SIDEBAR, a, 3, n, cur);
         if (a[2].equalsIgnoreCase("off")) return List.of();
         String lc = cur.toLowerCase(Locale.ROOT);
         if (lc.startsWith("world:")) return f(Bukkit.getWorlds().stream().map(w -> "world:" + w.getName()).toList(), cur);
         if (lc.startsWith("zone:")) return f(areaNames().stream().map(x -> "zone:" + x).toList(), cur);
         if (lc.startsWith("rows:")) return f(List.of("rows:5", "rows:10", "rows:14"), cur);
+        if (lc.startsWith("mode:")) return f(Edit.Target.SIDEBAR.modes.stream().map(x -> "mode:" + x).toList(), cur);
         List<String> l = new ArrayList<>();
         String joined = String.join(" ", a).toLowerCase(Locale.ROOT);
         if (!joined.contains(" world:")) l.add("world:");
         if (!joined.contains(" zone:")) l.add("zone:");
         if (!joined.contains(" rows:")) l.add("rows:");
+        if (!joined.contains(" mode:")) l.add("mode:");
         if (n == 3) l.add("<タイトル>");
         return f(l, cur);
     }
@@ -1246,27 +1403,61 @@ final class Commands implements CommandExecutor, TabCompleter {
         return f(l, cur);
     }
 
+    private List<String> tabItems(String cur) {
+        // 「a,b,c」の最後の項目だけ補完する
+        int i = cur.lastIndexOf(',');
+        String head = i < 0 ? "" : cur.substring(0, i + 1), tail = i < 0 ? cur : cur.substring(i + 1);
+        List<String> out = new ArrayList<>();
+        for (String c : f(pl.specCandidates(), tail)) out.add(head + c);
+        return out;
+    }
+
+    private List<String> tabEdit(Edit.Target t, String[] a, int from, int n, String cur) {
+        // a[from-1] までが「edit」。n は全体の位置
+        int k = a.length - from; // 操作名から数えた位置(0=操作名)
+        if (k == 0) return f(new ArrayList<>(t.ops), cur);
+        String op = a[from].toLowerCase(Locale.ROOT);
+        switch (op) {
+            case "items", "add" -> { return k == 1 ? tabItems(cur) : List.of(); }
+            case "mode" -> { return k == 1 ? f(new ArrayList<>(t.modes), cur) : List.of(); }
+            case "rows" -> { return k == 1 ? f(List.of("5", "10", "14"), cur) : List.of(); }
+            case "interval" -> { return k == 1 ? f(List.of("0", "5", "10", "30"), cur) : List.of(); }
+            case "scale" -> { return k == 1 ? f(List.of("0.5", "1", "1.5", "2"), cur) : List.of(); }
+            case "bg" -> { return k == 1 ? f(List.of("0", "110", "255"), cur) : List.of(); }
+            case "title", "label" -> { return List.of(); }
+            default -> { return List.of(); }
+        }
+    }
+
     private List<String> tabBoard(CommandSender s, String[] a, int n, String cur) {
         boolean edit = can(s, "tsmp.board");
         if (n == 1) {
             List<String> l = new ArrayList<>();
-            if (can(s, "tsmp.use")) l.add("list");
-            if (edit) l.addAll(List.of("create", "remove", "move", "set", "refresh"));
+            if (can(s, "tsmp.use")) l.addAll(List.of("list", "info"));
+            if (edit) l.addAll(List.of("create", "edit", "clone", "remove", "move", "refresh"));
             return f(l, cur);
         }
         String sub = a[1].toLowerCase(Locale.ROOT);
-        if (!edit) return List.of();
         List<String> boards = pl.boards().list().stream().map(Boards.Board::name).toList();
+        if (sub.equals("info")) return can(s, "tsmp.use") && n == 2 ? f(boards, cur) : List.of();
+        if (!edit) return List.of();
         switch (sub) {
             case "create" -> {
                 if (n == 2) return f(List.of("<名前>"), cur);
-                if (n == 3) return f(pl.specCandidates(), cur);
+                if (n == 3) return tabItems(cur);
                 return n == 4 ? f(List.of("5", "10", "15", "20"), cur) : List.of();
             }
+            case "edit" -> {
+                if (n == 2) return f(boards, cur);
+                if (n == 3) { return f(new ArrayList<>(Edit.Target.BOARD.ops), cur); }
+                if (a[2].equalsIgnoreCase("here")) return List.of();
+                return tabEdit(Edit.Target.BOARD, a, 2, n, cur);
+            }
+            case "clone" -> { return n == 2 ? f(boards, cur) : n == 3 ? f(List.of("<新しい名前>"), cur) : List.of(); }
             case "remove", "delete", "move" -> { return n == 2 ? f(boards, cur) : List.of(); }
             case "set" -> {
                 if (n == 2) return f(boards, cur);
-                if (n == 3) return f(pl.specCandidates(), cur);
+                if (n == 3) return tabItems(cur);
                 return n == 4 ? f(List.of("5", "10", "15", "20"), cur) : List.of();
             }
             default -> { return List.of(); }

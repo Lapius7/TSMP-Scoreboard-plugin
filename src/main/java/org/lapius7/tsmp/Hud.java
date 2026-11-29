@@ -89,9 +89,33 @@ final class Hud implements Listener {
         return (float) Math.max(0, Math.min(1, pl.progress().info(a).pct() / 100.0));
     }
 
+    /** 項目を指定しているときの設定(既定の手持ち・残り量表示なら null)。 */
+    Edit.Layout layout(UUID u) {
+        String t = pl.pref(u, "hud.items");
+        if (t == null) return null;
+        Items.Parsed ps = Items.parse(pl, t, 8);
+        if (ps.items().isEmpty() || ps.bad() != null) return null;
+        Edit.Layout lo = new Edit.Layout();
+        lo.items = new java.util.ArrayList<>(ps.items());
+        lo.mode = "self";
+        return lo;
+    }
+
+    void saveLayout(UUID u, Edit.Layout lo) { pl.setPref(u, "hud.items", lo == null ? null : Items.join(lo.items)); }
+
     /** 表示するものが無ければ null。 */
     Component build(Player p) {
         Lang l = pl.lang();
+        Edit.Layout cfg = layout(p.getUniqueId());
+        if (cfg != null) {
+            Component o = null;
+            for (Items.Item it : cfg.items) {
+                Metric m = it.spec().metric();
+                Component seg = l.get("hud.item", Lang.p("label", it.shown()), Lang.p("value", pl.value(m.kind(), pl.counters().get(m, p.getUniqueId()))));
+                o = o == null ? seg : o.append(l.get("hud.sep")).append(seg);
+            }
+            return o;
+        }
         Component out = null;
         ItemStack hand = p.getInventory().getItemInMainHand();
         if (hand.getType() != Material.AIR && hand.getType().isBlock()) {

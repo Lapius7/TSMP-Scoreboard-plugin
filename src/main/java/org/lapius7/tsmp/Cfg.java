@@ -41,6 +41,7 @@ final class Cfg {
     final long projectIdleMs;
     final boolean boardsEnabled;
     final int boardsInterval;
+    final int maxItems;
     final String hudDefault;
     final int hudInterval;
 
@@ -81,6 +82,7 @@ final class Cfg {
         projectIdleMs = Math.max(5, c.getInt("project.idle-seconds", 120)) * 1000L;
         boardsEnabled = c.getBoolean("boards.enabled", true);
         boardsInterval = Math.max(1, c.getInt("boards.interval-seconds", 5));
+        maxItems = Math.max(1, Math.min(8, c.getInt("display.max-items", 5)));
         hudDefault = c.getString("hud.default", "off");
         hudInterval = Math.max(2, c.getInt("hud.interval-ticks", 10));
         var sec = c.getConfigurationSection("area-types");
