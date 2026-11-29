@@ -1,0 +1,80 @@
+# TSMP-Scoreboard 設定。変更後は /tsmp reload で反映されます。
+database:
+  file: tsmp.db            # plugins/TSMP-Scoreboard/ 内の SQLite ファイル(起動時のみ読み込み)
+
+flush-seconds: 10          # 集計を DB へ書き込む間隔(秒)。書き込みは非同期
+top-size: 10               # ランキング 1 ページの人数(最大 50)
+
+# 何を数えるか
+count:
+  creative: false          # クリエイティブモードの設置・破壊を数える
+  explosion: false         # TNT による破壊を点火者に数える(ログは常に記録)
+  piston: false            # ピストンの移動ブロックを最寄りプレイヤーの「移動」に数える
+  piston-radius: 24
+  commands: false          # /fill /setblock の体積を概算で数える(ほかのプラグインのコマンドは対象外)
+  command-max-volume: 1000000
+
+# 水増し対策
+anti-abuse:
+  undo-window-seconds: 10  # 同じ座標で逆の操作が起きたら、この秒数以内なら両方取り消す。0 で無効
+  max-tracked-positions: 128
+
+# 「整地」として数える壊したブロック(壊すと LEVEL にも加算)
+leveling:
+  blocks: [STONE, DIRT, GRASS_BLOCK, COARSE_DIRT, PODZOL, MYCELIUM, SAND, RED_SAND, GRAVEL, NETHERRACK, DEEPSLATE, ANDESITE, DIORITE, GRANITE, TUFF, SNOW, SNOW_BLOCK, CLAY, END_STONE]
+
+ignore-blocks: [FIRE, SOUL_FIRE, LIGHT, SHORT_GRASS, TALL_GRASS]   # 集計もログも対象外のブロック
+ignore-worlds: []
+
+wand:
+  item: STICK              # 範囲選択の棒(左クリック=pos1、右クリック=pos2)
+
+sidebar:
+  enabled: true
+  default: "off"           # off / session / 項目(例 mined)
+  rows: 10
+  interval-ticks: 20
+
+# エリアの種別。count=数える操作(place/break/level/move)、progress=進捗の基準
+area-types:
+  all:
+    label: 全体
+    count: [place, break, level, move]
+    progress: place
+  build:
+    label: 建築
+    count: [place, break]
+    progress: place
+  level:
+    label: 整地
+    count: [break, level]
+    progress: level
+  mine:
+    label: 採掘
+    count: [break]
+    progress: break
+
+progress:
+  eta-window-seconds: 300  # 残り時間は直近この秒数の速さで見積もる
+
+project:
+  idle-seconds: 120        # これ以上操作が空いたら活動時間に加えない
+
+# ブロックログと巻き戻し(ブロックエンティティの中身は対象外)
+log:
+  enabled: true
+  retention-days: 14
+  max-rows: 2000000
+rollback:
+  max-blocks: 20000        # 1 回の巻き戻しの上限
+  blocks-per-tick: 500
+
+# ランキングボード(TextDisplay)
+boards:
+  enabled: true
+  interval-seconds: 5      # 更新間隔。チャンクが読み込まれているときだけ更新
+
+# 手持ちブロックと残量の表示
+hud:
+  default: "off"           # off / actionbar / bossbar
+  interval-ticks: 10

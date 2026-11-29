@@ -1,0 +1,50 @@
+name: TSMP-Scoreboard
+version: '${version}'
+main: org.lapius7.tsmp.TsmpPlugin
+api-version: '26.3'
+author: Lapius7
+description: Tech SMP 向けのブロック集計・ランキング・エリア・プロジェクト・巻き戻しログ
+website: https://github.com/Lapius7/TSMP-Scoreboard-plugin
+softdepend: [PlaceholderAPI]
+commands:
+  tsmp:
+    description: TSMP-Scoreboard のコマンド
+    usage: /<command> help
+    aliases: [tsmpscore]
+permissions:
+  tsmp.use:
+    description: ランキング・統計・エリアやプロジェクトの閲覧、サイドバー・HUD の切替
+    default: true
+  tsmp.area:
+    description: エリアの作成・削除・種別変更・選択ツールの使用
+    default: op
+  tsmp.project:
+    description: プロジェクトの開始・終了・リセット・削除
+    default: op
+  tsmp.export:
+    description: CSV 出力
+    default: op
+  tsmp.reload:
+    description: 設定の再読み込みと状態表示
+    default: op
+  tsmp.log:
+    description: ブロックログの検索
+    default: op
+  tsmp.rollback:
+    description: ブロックログによる巻き戻し
+    default: op
+  tsmp.board:
+    description: ランキングボード(TextDisplay)の作成・削除・移動
+    default: op
+  tsmp.admin:
+    description: 管理権限をまとめて付与
+    default: op
+    children:
+      tsmp.use: true
+      tsmp.area: true
+      tsmp.project: true
+      tsmp.export: true
+      tsmp.reload: true
+      tsmp.log: true
+      tsmp.rollback: true
+      tsmp.board: true

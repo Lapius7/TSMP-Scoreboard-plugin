@@ -1,0 +1,226 @@
+# メッセージは MiniMessage 形式。<prefix> は自動で使えます。変更後は /tsmp reload。
+prefix: "<gradient:#7dd3fc:#a78bfa>TSMP</gradient> <dark_gray>»</dark_gray> "
+
+no-permission: "<prefix><red>権限がありません。"
+player-only: "<prefix><red>このコマンドはプレイヤーのみ実行できます。"
+unknown: "<prefix><red>不明なサブコマンド: <sub> <gray>(/tsmp help)"
+reloaded: "<prefix><green>設定と lang.yml を再読み込みしました。"
+bad-spec: "<prefix><red>項目 <spec> は使えません。<gray>例: mined, placed, level, block.STONE, area.名前.place"
+bad-block: "<prefix><red>ブロック <block> が見つかりません。"
+bad-name: "<prefix><red>名前は英数字・日本語・_・- の 1〜32 文字にしてください。"
+no-player: "<prefix><red>プレイヤー <name> の記録がありません。"
+confirm-needed: "<prefix><yellow>この操作は取り消せません。実行するには <white><cmd></white> と入力してください。"
+status: "<prefix><gray>v<version> / エリア <areas> / プロジェクト <projects>(進行中 <active>) / ログ待ち <queued>(破棄 <dropped>) / 除外 <ignored> / 直近の書込 <flush> 件 / ボード <boards>"
+
+kind:
+  break: 壊した数
+  place: 置いた数
+  level: 整地数
+  move: 移動したブロック
+  time: 活動時間
+label:
+  global: "<kind>"
+  block: "<block> の<kind>"
+  area: "エリア <name> の<kind>"
+  project: "プロジェクト <name> の<kind>"
+  session: 今回の作業
+fmt:
+  dhm: "<d>日<h>時間<m>分"
+  hm: "<h>時間<m>分"
+  m: "<m>分"
+  s: "<s>秒"
+  unknown: 不明
+
+top:
+  usage: "<prefix><red>/tsmp top <項目> [ページ]"
+  header: "<prefix><gold><label> <gray>(<page>/<pages>)"
+  row: " <gray><rank>. <white><name> <yellow><value>"
+  row-me: " <gray><rank>. <aqua><name> <yellow><value>"
+  self: " <dark_gray>あなた: <rank> 位 <value>"
+  empty: " <gray>まだ記録がありません。"
+block:
+  usage: "<prefix><red>/tsmp block <ブロック名> [placed]"
+
+me:
+  header: "<prefix><gold><name> の統計"
+  line: " <gray><label>: <white><value> <dark_gray>(<rank> 位)"
+  blocks: " <gray><label>の上位: <white><list>"
+  area: " <dark_gray>エリア <area> / <label>: <white><value>"
+  project: " <dark_gray>プロジェクト <project> / <label>: <white><value>"
+
+session:
+  header: "<prefix><gold>今回の作業 <gray>(<time>) <white>壊した <break> / 置いた <place>"
+  row: " <gray><block> <white>壊 <break> / 置 <place>"
+  empty: " <gray>まだ記録がありません。"
+  reset: "<prefix><green>今回の作業の記録をリセットしました。"
+
+sidebar:
+  title: "<gold><label>"
+  row: "<gray><rank>. <white><name> <yellow><value>"
+  self: "<aqua>あなた <yellow><value> <gray>(<rank>位)"
+  self-none: "<aqua>あなた <gray>記録なし"
+  progress: "<white><area> <green><pct>% <gray>残り <remaining>"
+  eta: "<gray>残り時間 <white><eta>"
+  eta-unknown: "<gray>残り時間 <white>計測中"
+  session-head: "<white>壊 <break> / 置 <place> <gray>(<time>)"
+  session-row: "<gray><block> <white><break>/<place>"
+  disabled: "<prefix><red>サイドバーは無効です。"
+  on: "<prefix><green>サイドバーを表示します。<gray>(<spec>)"
+  off: "<prefix><gray>サイドバーを消しました。"
+
+hud:
+  usage: "<prefix><red>/tsmp hud [off|actionbar|bossbar]"
+  off: "<prefix><gray>HUD を消しました。"
+  actionbar: "<prefix><green>HUD をアクションバーに表示します。"
+  bossbar: "<prefix><green>HUD をボスバーに表示します。"
+  held: "<white><item> <gray>手持ち <yellow><held> <gray>/ 所持 <yellow><inv>"
+  area: "<aqua><area> <gray>残り <white><remaining> <green><pct>% <gray>(<eta>)"
+  sep: " <dark_gray>|</dark_gray> "
+
+wand:
+  name: "<gold>範囲選択の棒"
+  lore1: "<gray>左クリック: pos1"
+  lore2: "<gray>右クリック: pos2"
+  given: "<prefix><green>選択ツールを渡しました。"
+  pos1: "<prefix><green>pos1 を設定しました。<gray>(<x>, <y>, <z>)"
+  pos2: "<prefix><green>pos2 を設定しました。<gray>(<x>, <y>, <z>)"
+  size: "<prefix><gray>選択範囲: <white><volume> ブロック"
+
+area:
+  usage: "<prefix><red>/tsmp area <list|info|create|delete|redefine|type|stats|top|inside|tp|reset|types>"
+  none: "<prefix><gray>エリアはまだありません。"
+  not-found: "<prefix><red>エリア <name> が見つかりません。"
+  exists: "<prefix><red>エリア <name> は既にあります。"
+  bad-type: "<prefix><red>種別 <type> は使えません。<gray>/tsmp area types"
+  no-selection: "<prefix><red>範囲が未選択です。棒で pos1・pos2 を指定するか、座標 6 つを入力してください。"
+  no-world: "<prefix><red>ワールド <world> が読み込まれていません。"
+  created: "<prefix><green>エリア <name> を作成しました。<gray>(<type> / <volume> ブロック)"
+  redefined: "<prefix><green>エリア <name> の範囲を変更しました。<gray>(<volume> ブロック)"
+  deleted: "<prefix><green>エリア <name> を削除しました。"
+  reset: "<prefix><green>エリア <name> の集計をリセットしました。"
+  type-set: "<prefix><green>エリア <name> の種別を <type> にしました。"
+  list-header: "<prefix><gold>エリア一覧 <gray>(<count>)"
+  list-row: " <white><name> <gray>[<type>] <world> <volume> ブロック 進捗 <green><pct>%"
+  type-row: " <white><key> <gray><label> / 数える: <count> / 進捗: <progress>"
+  info: "<prefix><gold><name> <gray>[<type>] <world> <from> → <to> / <volume> ブロック / 作成 <by> <at>"
+  progress: " <gray>進捗 <green><pct>% <gray>完了 <done> / 残り <remaining> / 残り時間 <white><eta>"
+  total: " <gray><label>: <white><value> <dark_gray>(<people> 人)"
+  stats-header: "<prefix><gold><area> の <name>"
+  inside: "<prefix><gray>現在地: <white><name> <gray>[<type>]"
+  outside: "<prefix><gray>どのエリアにも入っていません。"
+
+project:
+  usage: "<prefix><red>/tsmp project <list|start|end|reset|delete|info|top|report> [名前]"
+  none: "<prefix><gray>プロジェクトはまだありません。"
+  not-found: "<prefix><red>プロジェクト <name> が見つかりません。"
+  all-areas: 全域
+  state-active: 進行中
+  state-ended: 終了
+  list-row: " <white><name> <gray>[<state>] <area> / 開始 <since> / <people> 人"
+  started: "<prefix><green>プロジェクト <name> を開始しました。<gray>(対象: <area>)"
+  resumed: "<prefix><green>プロジェクト <name> を再開しました。"
+  already-active: "<prefix><red>プロジェクト <name> は既に進行中です。"
+  not-active: "<prefix><red>プロジェクト <name> は進行中ではありません。"
+  ended: "<prefix><green>プロジェクト <name> を終了しました。<gray>(<time>)"
+  reset: "<prefix><green>プロジェクト <name> の集計をリセットしました。"
+  deleted: "<prefix><green>プロジェクト <name> を削除しました。"
+  info: "<prefix><gold><name> <gray>[<state>] 対象 <area> / 開始 <since> / 期間 <time>"
+  report-header: "<prefix><gold>プロジェクト <name> の貢献 <gray>(<people> 人)"
+  report-row: " <gray><rank>. <white><name> <gray>置 <place> / 壊 <break> / 整地 <level> / 活動 <time> / 割合 <share>%"
+  report-total: " <gray>合計 置 <place> / 壊 <break>"
+
+log:
+  usage: "<prefix><red>/tsmp log <lookup|rollback|confirm|cancel|stats> [p:名前] [a:エリア] [t:1h] [r:半径]"
+  need-scope: "<prefix><red>p:名前・a:エリア・r:半径 のいずれかを指定してください。"
+  bad-filter: "<prefix><red>条件 <t> を解釈できません。<gray>例 p:Steve a:farm t:2h r:30"
+  header: "<prefix><gold>ブロックログ <gray>(<page> ページ / <desc>)"
+  empty: " <gray>該当する記録はありません。"
+  row-break: " <gray><time> <white><name> <red>壊した <white><block> <dark_gray><pos>"
+  row-place: " <gray><time> <white><name> <green>置いた <white><block> <dark_gray><pos>"
+  stats: "<prefix><gray>ログ <rows> 件 / 書込待ち <queued> / 保持 <days> 日・上限 <max> 件"
+
+rollback:
+  busy: "<prefix><red>別の巻き戻しが実行中です。"
+  error: "<prefix><red>エラー: <error>"
+  none: "<prefix><gray>該当する記録がありません。"
+  too-many: "<prefix><red>対象が <count> 件で上限 <max> 件を超えています。範囲や期間を絞ってください。"
+  confirm: "<prefix><yellow><count> 件を巻き戻します。<gray>(<desc>) <white>30 秒以内に /tsmp log confirm で実行、/tsmp log cancel で中止。<gray>チェストの中身や看板の文字は戻りません。"
+  cancelled: "<prefix><gray>巻き戻しを中止しました。"
+  nothing: "<prefix><gray>確認待ちの巻き戻しはありません。"
+  start: "<prefix><green>巻き戻しを開始します。<gray>(<count> 件)"
+  done: "<prefix><green>巻き戻しが完了しました。<gray>復元 <restored> / 現状と違うため除外 <skipped>"
+
+board:
+  usage: "<prefix><red>/tsmp board <list|create|remove|move|set|refresh> ..."
+  none: "<prefix><gray>ボードはまだありません。"
+  exists: "<prefix><red>ボード <name> は既にあります。"
+  not-found: "<prefix><red>ボード <name> が見つかりません。"
+  created: "<prefix><green>ボード <name> を作成しました。"
+  removed: "<prefix><green>ボード <name> を削除しました。"
+  moved: "<prefix><green>ボード <name> を現在地へ移動しました。"
+  updated: "<prefix><green>ボード <name> を更新しました。"
+  refreshed: "<prefix><green>ボードを再描画しました。"
+  list-row: " <white><name> <gray><spec> <pos>"
+  title: "<gold><label>"
+  row: "<gray><rank>. <white><name> <yellow><value>"
+  empty: "<gray>まだ記録がありません。"
+  invalid: "<red>項目 <spec> が不正です。"
+
+export:
+  done: "<prefix><green>CSV を出力しました。<gray><file> (<rows> 行)"
+
+papi:
+  empty-name: "-"
+  no-area: "-"
+  no-project: "-"
+
+help:
+  order: "me,top,block,session,sidebar,hud,area,project,log,board,wand,export,reload,status"
+  header: "<prefix><gold>コマンド一覧 <gray>(<page>/<pages>)"
+  line: " <aqua><usage> <dark_gray>- <gray><desc>"
+  next: " <gray>次のページ: /tsmp help <page>"
+  perm:
+    me: tsmp.use
+    top: tsmp.use
+    block: tsmp.use
+    session: tsmp.use
+    sidebar: tsmp.use
+    hud: tsmp.use
+    area: tsmp.use
+    project: tsmp.use
+    log: tsmp.log
+    board: tsmp.use
+    wand: tsmp.area
+    export: tsmp.export
+    reload: tsmp.reload
+    status: tsmp.reload
+  usage:
+    me: "/tsmp me [名前]"
+    top: "/tsmp top <項目> [ページ]"
+    block: "/tsmp block <ブロック>"
+    session: "/tsmp session [reset]"
+    sidebar: "/tsmp sidebar [off|session|項目]"
+    hud: "/tsmp hud [off|actionbar|bossbar]"
+    area: "/tsmp area <list|info|create|...>"
+    project: "/tsmp project <list|start|end|...>"
+    log: "/tsmp log <lookup|rollback|confirm|cancel|stats>"
+    board: "/tsmp board <list|create|remove|...>"
+    wand: "/tsmp wand"
+    export: "/tsmp export [項目|all]"
+    reload: "/tsmp reload"
+    status: "/tsmp status"
+  desc:
+    me: 自分(または指定したプレイヤー)の統計
+    top: 項目別ランキング(mined / placed / level / block.STONE など)
+    block: ブロック別ランキング
+    session: 今回の作業のブロック別集計(自分だけ)
+    sidebar: 自分だけのサイドバーを切り替え
+    hud: 手持ちと残り量の表示を切り替え
+    area: エリアの一覧・作成・削除・進捗・種別
+    project: 装置ごとのプロジェクトと貢献の集計
+    log: ブロックログの検索と巻き戻し
+    board: ランキングボードの設置
+    wand: 範囲選択の棒を受け取る
+    export: 集計を CSV で出力
+    reload: 設定の再読み込み
+    status: 動作状況の表示
