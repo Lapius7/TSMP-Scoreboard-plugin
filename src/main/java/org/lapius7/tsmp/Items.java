@@ -95,20 +95,68 @@ final class Items {
         return out;
     }
 
-    /** 1 人 1 行、項目を横に並べた表(ボードの (b))。最初の項目の多い順。 */
+    /** 既定フォント(等幅でない)での 1 文字の送り幅(px)。列を空白で揃えるための近似。 */
+    static int px(String t) {
+        int w = 0;
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            w += switch (c) {
+                case ' ' -> 4;
+                case 'i', '!', '.', ',', ':', ';', '|', '\'' -> 2;
+                case 'l', '`' -> 3;
+                case 'I', 't', '[', ']', '(', ')', '{', '}', '*', '"' -> 4;
+                case 'f', 'k', '<', '>' -> 5;
+                case '@', '~' -> 7;
+                default -> c < 0x2E80 ? 6 : 9;
+            };
+        }
+        return w;
+    }
+
+    /** 空白(4px)で target px に近づける。right なら左側に足す。 */
+    static String pad(String t, int target, boolean right) {
+        int n = Math.max(0, Math.round((target - px(t)) / 4f));
+        String sp = " ".repeat(n);
+        return right ? sp + t : t + sp;
+    }
+
+    /** 1 人 1 行、項目を横に並べた表(ボードの table)。最初の項目の多い順。名前は左、値は右に、空白で桁を揃える。 */
     static List<Component> table(TsmpPlugin pl, List<Item> items, int rows) {
         Lang l = pl.lang();
         List<Component> out = new ArrayList<>();
-        out.add(l.get("multi.table-head", Lang.p("labels", String.join(l.plain("multi.table-sep"), items.stream().map(Item::shown).toList()))));
         var rank = pl.ranking(items.get(0).spec().metric());
         int n = Math.min(rows, rank.size());
-        if (n == 0) out.add(l.get("multi.empty"));
+        int k = items.size();
+        List<String> heads = new ArrayList<>();
+        for (Item it : items) heads.add(it.shown());
+        String[] rk = new String[n], nm = new String[n];
+        String[][] vs = new String[n][k];
+        int rw = px("#"), nw = px(l.plain("multi.col-name-head"));
+        int[] vw = new int[k];
+        for (int j = 0; j < k; j++) vw[j] = px(heads.get(j));
         for (int i = 0; i < n; i++) {
             UUID u = rank.get(i).uuid();
-            List<String> vals = new ArrayList<>();
-            for (Item it : items) vals.add(pl.value(it.spec().metric().kind(), pl.counters().get(it.spec().metric(), u)));
-            out.add(l.get("multi.table-row", Lang.p("rank", i + 1), Lang.p("name", pl.nameOf(u)),
-                    Lang.p("values", String.join(l.plain("multi.table-sep"), vals))));
+            rk[i] = (i + 1) + ".";
+            nm[i] = pl.nameOf(u);
+            rw = Math.max(rw, px(rk[i]));
+            nw = Math.max(nw, px(nm[i]));
+            for (int j = 0; j < k; j++) {
+                Item it = items.get(j);
+                vs[i][j] = pl.value(it.spec().metric().kind(), pl.counters().get(it.spec().metric(), u));
+                vw[j] = Math.max(vw[j], px(vs[i][j]));
+            }
+        }
+        String gap = l.plain("multi.col-gap");
+        Component h = l.get("multi.col-rank", Lang.p("v", pad("#", rw, true))).append(Component.text(gap))
+                .append(l.get("multi.col-head", Lang.p("v", pad(l.plain("multi.col-name-head"), nw, false))));
+        for (int j = 0; j < k; j++) h = h.append(Component.text(gap)).append(l.get("multi.col-head", Lang.p("v", pad(heads.get(j), vw[j], true))));
+        out.add(h);
+        if (n == 0) out.add(l.get("multi.empty"));
+        for (int i = 0; i < n; i++) {
+            Component r = l.get("multi.col-rank", Lang.p("v", pad(rk[i], rw, true))).append(Component.text(gap))
+                    .append(l.get("multi.col-name", Lang.p("v", pad(nm[i], nw, false))));
+            for (int j = 0; j < k; j++) r = r.append(Component.text(gap)).append(l.get("multi.col-value", Lang.p("v", pad(vs[i][j], vw[j], true))));
+            out.add(r);
         }
         return out;
     }
