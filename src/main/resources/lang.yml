@@ -9,7 +9,7 @@ bad-block: "<prefix><red>ブロック <block> が見つかりません。"
 bad-name: "<prefix><red>名前は英数字・日本語・_・- の 1〜32 文字にしてください。"
 no-player: "<prefix><red>プレイヤー <name> の記録がありません。"
 confirm-needed: "<prefix><yellow>この操作は取り消せません。実行するには <white><cmd></white> と入力してください。"
-status: "<prefix><gray>v<version> / エリア <areas> / プロジェクト <projects>(進行中 <active>) / ログ待ち <queued>(破棄 <dropped>) / 除外 <ignored> / 直近の書込 <flush> 件 / ボード <boards>"
+status: "<prefix><gray>v<version> / ゾーン <areas> / プロジェクト <projects>(進行中 <active>) / ログ待ち <queued>(破棄 <dropped>) / 除外 <ignored> / 直近の書込 <flush> 件 / ボード <boards>"
 
 kind:
   break: 壊した数
@@ -20,7 +20,7 @@ kind:
 label:
   global: "<kind>"
   block: "<block> の<kind>"
-  area: "エリア <name> の<kind>"
+  zone: "ゾーン <name> の<kind>"
   project: "プロジェクト <name> の<kind>"
   session: 今回の作業
 fmt:
@@ -44,7 +44,7 @@ me:
   header: "<prefix><gold><name> の統計"
   line: " <gray><label>: <white><value> <dark_gray>(<rank> 位)"
   blocks: " <gray><label>の上位: <white><list>"
-  area: " <dark_gray>エリア <area> / <label>: <white><value>"
+  area: " <dark_gray>ゾーン <area> / <label>: <white><value>"
   project: " <dark_gray>プロジェクト <project> / <label>: <white><value>"
 
 session:
@@ -92,31 +92,29 @@ wand:
   pos2: "<prefix><green>pos2 を設定しました。<gray>(<x>, <y>, <z>)"
   size: "<prefix><gray>選択範囲: <white><volume> ブロック"
 
-area:
-  usage: "<prefix><red>/tsmp area <list|info|create|delete|redefine|type|stats|top|inside|tp|reset|types>"
-  none: "<prefix><gray>エリアはまだありません。"
-  not-found: "<prefix><red>エリア <name> が見つかりません。<gray>あるエリア: <list> / 作成は /tsmp area create <名前>"
-  owned: "<prefix><red>エリア <name> はプロジェクト <project> の範囲です。<gray>/tsmp project area <project> remove <name> で外します。"
+zone:
+  usage: "<prefix><red>/tsmp zone <list|info|create|delete|redefine|type|stats|top|inside|tp|reset|types>"
+  none: "<prefix><gray>ゾーンはまだありません。"
+  not-found: "<prefix><red>ゾーン <name> が見つかりません。<gray>あるゾーン: <list> / 作成は /tsmp zone create <名前>"
   detached: "<prefix><yellow>プロジェクト <project> から範囲 <name> を外しました。"
-  exists: "<prefix><red>エリア <name> は既にあります。"
-  bad-type: "<prefix><red>種別 <type> は使えません。<gray>/tsmp area types"
+  exists: "<prefix><red>ゾーン <name> は既にあります。"
+  bad-type: "<prefix><red>種別 <type> は使えません。<gray>/tsmp zone types"
   no-selection: "<prefix><red>範囲が未選択です。棒で pos1・pos2 を指定するか、座標 6 つを入力してください。"
   no-world: "<prefix><red>ワールド <world> が読み込まれていません。"
-  created: "<prefix><green>エリア <name> を作成しました。<gray>(<type> / <volume> ブロック)"
-  redefined: "<prefix><green>エリア <name> の範囲を変更しました。<gray>(<volume> ブロック)"
-  deleted: "<prefix><green>エリア <name> を削除しました。"
-  reset: "<prefix><green>エリア <name> の集計をリセットしました。"
-  type-set: "<prefix><green>エリア <name> の種別を <type> にしました。"
-  list-header: "<prefix><gold>エリア一覧 <gray>(<count>)"
+  created: "<prefix><green>ゾーン <name> を作成しました。<gray>(<type> / <volume> ブロック)"
+  redefined: "<prefix><green>ゾーン <name> の範囲を変更しました。<gray>(<volume> ブロック)"
+  deleted: "<prefix><green>ゾーン <name> を削除しました。"
+  reset: "<prefix><green>ゾーン <name> の集計をリセットしました。"
+  type-set: "<prefix><green>ゾーン <name> の種別を <type> にしました。"
+  list-header: "<prefix><gold>ゾーン一覧 <gray>(<count>)"
   list-row: " <white><name> <gray>[<type>] <world> <volume> ブロック 進捗 <green><pct>%"
-  list-row-owned: " <white><name> <gray>[<type>] <world> <volume> ブロック 進捗 <green><pct>% <dark_gray>(プロジェクト <owner> の範囲)"
   type-row: " <white><key> <gray><label> / 数える: <count> / 進捗: <progress>"
   info: "<prefix><gold><name> <gray>[<type>] <world> <from> → <to> / <volume> ブロック / 作成 <by> <at>"
   progress: " <gray>進捗 <green><pct>% <gray>完了 <done> / 残り <remaining>"
   total: " <gray><label>: <white><value> <dark_gray>(<people> 人)"
   stats-header: "<prefix><gold><area> の <name>"
   inside: "<prefix><gray>現在地: <white><name> <gray>[<type>]"
-  outside: "<prefix><gray>どのエリアにも入っていません。"
+  outside: "<prefix><gray>どのゾーンにも入っていません。"
 
 project:
   none: "<prefix><gray>プロジェクトはまだありません。"
@@ -133,19 +131,19 @@ project:
   all-disabled: "<prefix><green>プロジェクト <name> は範囲だけを数えます。"
   all-blocks: "<prefix><red>プロジェクト <name> は全域を数える設定です。<gray>範囲を足すには /tsmp project area <name> all off"
   delete-warn: "<prefix><yellow>プロジェクト <name> の集計と、専用の範囲 <count> 件を削除します。"
-  range-header: "<prefix><gold>プロジェクト <name> の範囲 <gray>(<count> 件 / <all>)"
-  range-row: " <gray><no>. <white><name> <gray>[<type>] <world> <from> → <to> / <volume> ブロック <dark_gray>(<kind>)"
+  range-header: "<prefix><gold>プロジェクト <name> の範囲 <gray>(<count> 箇所・合計 <total> ブロック / <all>)"
+  range-row: " <gray><no>. <white>[<type>] <gray><world> <from> → <to> / <volume> ブロック <dark_gray><kind>"
   range-own: 専用
-  range-kind-linked: 既存エリアを紐づけ
-  range-added: "<prefix><green>プロジェクト <project> に範囲 <name> を足しました。<gray>(<volume> ブロック)"
-  range-linked: "<prefix><green>プロジェクト <project> に既存エリア <name> を紐づけました。"
-  range-dup: "<prefix><red>エリア <name> は既にプロジェクト <project> の範囲です。"
-  range-overlap: "<prefix><red>範囲 <name> と重なっています。同じプロジェクトの範囲は重ねられません。"
+  range-kind-linked: "(ゾーン <name>)"
+  range-added: "<prefix><green>プロジェクト <project> に範囲 <no> を足しました。<gray>(この範囲 <volume> ブロック / 計 <count> 箇所・合計 <total> ブロック)"
+  range-linked: "<prefix><green>プロジェクト <project> にゾーン <name> を範囲として足しました。"
+  range-dup: "<prefix><red>ゾーン <name> は既にプロジェクト <project> の範囲です。"
+  range-overlap: "<prefix><red>範囲 <no> と重なっています。同じプロジェクトの範囲は重ねられません。"
   range-no-selection: "<prefix><red>範囲が未選択です。棒で pos1・pos2 を指定するか、座標 6 つを入力してください。<gray>/tsmp project area <name> add [種別] [x1 y1 z1 x2 y2 z2]"
-  range-not-found: "<prefix><red>プロジェクト <project> に範囲 <name> はありません。<gray>範囲: <list>"
-  range-remove-warn: "<prefix><yellow>専用の範囲 <name> を削除します。この範囲の集計も消えます。"
-  range-unlink-warn: "<prefix><yellow>エリア <name> をこのプロジェクトから外します。エリア自体は残ります。"
-  range-removed: "<prefix><green>プロジェクト <project> から範囲 <name> を外しました。"
+  range-not-found: "<prefix><red>プロジェクト <project> に範囲 <no> はありません。<gray>番号は 1〜<count> / 一覧は /tsmp project area <project> list"
+  range-remove-warn: "<prefix><yellow>範囲 <no> を削除します。この範囲の集計も消え、後ろの番号は 1 つずつ繰り上がります。"
+  range-unlink-warn: "<prefix><yellow>範囲 <no>(ゾーン <name>)をこのプロジェクトから外します。ゾーン自体は残ります。後ろの番号は繰り上がります。"
+  range-removed: "<prefix><green>プロジェクト <project> から範囲 <no> を外しました。<gray>(残り <count> 箇所)"
   state-active: 進行中
   state-ended: 終了
   list-row: " <white><name> <gray>[<state>] <area> / 開始 <since> / <people> 人"
@@ -162,9 +160,9 @@ project:
   report-total: " <gray>合計 置 <place> / 壊 <break>"
 
 log:
-  usage: "<prefix><red>/tsmp log <lookup|rollback|confirm|cancel|stats> [p:名前] [a:エリア] [t:1h] [r:半径]"
-  need-scope: "<prefix><red>p:名前・a:エリア・r:半径 のいずれかを指定してください。"
-  bad-filter: "<prefix><red>条件 <t> を解釈できません。<gray>例 p:Steve a:farm t:2h r:30"
+  usage: "<prefix><red>/tsmp log <lookup|rollback|confirm|cancel|stats> [p:名前] [z:ゾーン] [t:1h] [r:半径]"
+  need-scope: "<prefix><red>p:名前・z:ゾーン・r:半径 のいずれかを指定してください。"
+  bad-filter: "<prefix><red>条件 <t> を解釈できません。<gray>例 p:Steve z:farm t:2h r:30"
   header: "<prefix><gold>ブロックログ <gray>(<page> ページ / <desc>)"
   empty: " <gray>該当する記録はありません。"
   row-break: " <gray><time> <white><name> <red>壊した <white><block> <dark_gray><pos>"
@@ -203,13 +201,13 @@ export:
 
 papi:
   empty-name: "-"
-  no-area: "-"
+  no-zone: "-"
   no-project: "-"
 
 spec:
   none: なし
   no-project: "<prefix><red>項目の指定にあるプロジェクト <name> がありません。<gray>あるプロジェクト: <list> / 作成は /tsmp project start <名前>"
-  no-area: "<prefix><red>項目の指定にあるエリア <name> がありません。<gray>あるエリア: <list> / 作成は /tsmp area create <名前>"
+  no-zone: "<prefix><red>項目の指定にあるゾーン <name> がありません。<gray>あるゾーン: <list> / 作成は /tsmp zone create <名前>"
   bad-kind: "<prefix><red>種類 <kind> は使えません。<gray>使える種類: <kinds> / 例: <example>"
   no-block: "<prefix><red>ブロック <block> が見つかりません。<gray>例: block.STONE"
   bad: "<prefix><red>項目 <spec> は使えません。<gray>例: <examples>"
@@ -217,17 +215,17 @@ spec:
 usage:
   head: "<prefix><red>使い方: <white><usage>"
   example: " <gray>例: <white><example>"
-  area:
-    u: "/tsmp area <list|info|create|delete|redefine|type|stats|top|inside|tp|reset|types>"
-    e: "/tsmp area info farm"
-  area-create:
-    u: "/tsmp area create <名前> [種別] [x1 y1 z1 x2 y2 z2]"
-    e: "/tsmp area create farm all"
+  zone:
+    u: "/tsmp zone <list|info|create|delete|redefine|type|stats|top|inside|tp|reset|types>"
+    e: "/tsmp zone info farm"
+  zone-create:
+    u: "/tsmp zone create <名前> [種別] [x1 y1 z1 x2 y2 z2]"
+    e: "/tsmp zone create farm all"
   project:
     u: "/tsmp project <list|start|area|info|top|report|end|reset|delete> [名前]"
     e: "/tsmp project start seichi"
   project-start:
-    u: "/tsmp project start <名前> [既存エリア] [--all]"
+    u: "/tsmp project start <名前> [ゾーン] [--all]"
     e: "/tsmp project start seichi"
   project-area:
     u: "/tsmp project area <プロジェクト> <list|add|link|remove|all> ..."
@@ -236,17 +234,17 @@ usage:
     u: "/tsmp project area <プロジェクト> add [種別] [x1 y1 z1 x2 y2 z2]"
     e: "/tsmp project area seichi add all 0 60 0 100 90 100"
   project-area-link:
-    u: "/tsmp project area <プロジェクト> link <エリア>"
+    u: "/tsmp project area <プロジェクト> link <ゾーン>"
     e: "/tsmp project area seichi link farm"
   project-area-remove:
-    u: "/tsmp project area <プロジェクト> remove <範囲名|番号> confirm"
+    u: "/tsmp project area <プロジェクト> remove <番号> confirm"
     e: "/tsmp project area seichi remove 1 confirm"
   sidebar-all:
-    u: "/tsmp sidebar all <項目> [タイトル] [world:ワールド] [area:エリア] [rows:数] | /tsmp sidebar all off"
+    u: "/tsmp sidebar all <項目> [タイトル] [world:ワールド] [zone:ゾーン] [rows:数] | /tsmp sidebar all off"
     e: "/tsmp sidebar all project.seichi.place 整地ランキング rows:8"
 
 help:
-  order: "me,top,block,session,sidebar,hud,area,project,log,board,wand,export,reload,status"
+  order: "me,top,block,session,sidebar,hud,zone,project,log,board,wand,export,reload,status"
   header: "<prefix><gold>コマンド一覧 <gray>(<page>/<pages>)"
   line: " <aqua><usage> <dark_gray>- <gray><desc>"
   next: " <gray>次のページ: /tsmp help <page>"
@@ -257,7 +255,7 @@ help:
     session: tsmp.use
     sidebar: tsmp.use
     hud: tsmp.use
-    area: tsmp.use
+    zone: tsmp.use
     project: tsmp.use
     log: tsmp.log
     board: tsmp.use
@@ -272,7 +270,7 @@ help:
     session: "/tsmp session [reset]"
     sidebar: "/tsmp sidebar [off|session|項目|all ...]"
     hud: "/tsmp hud [off|actionbar|bossbar]"
-    area: "/tsmp area <list|info|create|...>"
+    zone: "/tsmp zone <list|info|create|...>"
     project: "/tsmp project <list|start|end|...>"
     log: "/tsmp log <lookup|rollback|confirm|cancel|stats>"
     board: "/tsmp board <list|create|remove|...>"
@@ -287,8 +285,8 @@ help:
     session: 今回の作業のブロック別集計(自分だけ)
     sidebar: サイドバーを切り替え(all は管理者が全員に表示)
     hud: 手持ちと残り量の表示を切り替え
-    area: エリアの一覧・作成・削除・進捗・種別
-    project: プロジェクト(start → area で範囲を足す)と貢献の集計
+    zone: ゾーンの一覧・作成・削除・進捗・種別
+    project: プロジェクト(start → project area で範囲を足す)と貢献の集計
     log: ブロックログの検索と巻き戻し
     board: ランキングボードの設置
     wand: 範囲選択の棒を受け取る

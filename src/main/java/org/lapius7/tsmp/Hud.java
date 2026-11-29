@@ -79,7 +79,7 @@ final class Hud implements Listener {
 
     private Area areaOf(Player p) {
         var l = p.getLocation();
-        Area[] as = pl.areaIndex().at(p.getWorld().getName(), l.getBlockX(), l.getBlockY(), l.getBlockZ());
+        Area[] as = pl.zonesAt(p.getWorld().getName(), l.getBlockX(), l.getBlockY(), l.getBlockZ());
         return as.length > 0 ? as[0] : null;
     }
 

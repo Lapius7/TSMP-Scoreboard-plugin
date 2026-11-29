@@ -74,6 +74,7 @@ public final class TsmpPlugin extends JavaPlugin {
         rebuild();
 
         collector = new Collector(this);
+        collector.startPreview();
         getServer().getPluginManager().registerEvents(collector, this);
         var cmd = new Commands(this);
         var pc = getCommand("tsmp");
@@ -168,6 +169,20 @@ public final class TsmpPlugin extends JavaPlugin {
         return null;
     }
 
+    /** 名前で引ける「ゾーン」(プロジェクト専用の範囲は含めない)。 */
+    Area zone(String name) {
+        if (name == null) return null;
+        for (Area a : areas) if (a.owner() == 0 && a.name().equalsIgnoreCase(name)) return a;
+        return null;
+    }
+
+    List<Area> zones() { return areas.stream().filter(a -> a.owner() == 0).toList(); }
+
+    /** この座標を含むゾーン(プロジェクト専用の範囲は除く)。 */
+    Area[] zonesAt(String world, int x, int y, int z) {
+        return java.util.Arrays.stream(areaIdx.at(world, x, y, z)).filter(a -> a.owner() == 0).toArray(Area[]::new);
+    }
+
     Area areaById(int id) {
         for (Area a : areas) if (a.id() == id) return a;
         return null;
@@ -245,12 +260,11 @@ public final class TsmpPlugin extends JavaPlugin {
         return l;
     }
 
-    /** 新しい範囲の名前: <プロジェクト>-<番号>(既存と重ならない最小の番号)。 */
+    /** プロジェクト専用の範囲の内部名(#<id>-<n>)。ゾーン名の規則に合わないので衝突せず、画面にも出さない。 */
     String newRangeName(Project p) {
         for (int i = 1; ; i++) {
-            String n = p.name + "-" + i;
-            if (area(n) == null && NAME.matcher(n).matches()) return n;
-            if (i > 999) return p.name + "-" + System.currentTimeMillis();
+            String n = "#" + p.id + "-" + i;
+            if (area(n) == null) return n;
         }
     }
 
@@ -398,7 +412,7 @@ public final class TsmpPlugin extends JavaPlugin {
     // ---- スペック解決 ----
     String kindLabel(Kind k) { return lang.plain("kind." + k.key); }
 
-    /** "mined" / "placed.STONE" / "area.farm.place" / "project.p1.break" など。無効なら null。 */
+    /** "mined" / "placed.STONE" / "zone.farm.place" / "project.p1.break" など。無効なら null。 */
     Spec resolve(String text) {
         if (text == null || text.isBlank()) return null;
         String[] t = text.trim().split("\\.", -1);
@@ -415,13 +429,13 @@ public final class TsmpPlugin extends JavaPlugin {
                 return new Spec(new Metric('G', 0, k, m.name()), lang.str("label.block", "block", m.name(), "kind", kindLabel(k)),
                         (k == Kind.PLACE ? "placed." : "block.") + m.name());
             }
-            case "area" -> {
+            case "zone" -> {
                 if (t.length != 3) return null;
                 Area a = area(t[1]);
                 Kind k = Kind.of(t[2]);
                 if (a == null || k == null) return null;
-                return new Spec(new Metric('A', a.id(), k, Metric.ALL), lang.str("label.area", "name", a.name(), "kind", kindLabel(k)),
-                        "area." + a.name() + "." + k.key);
+                return new Spec(new Metric('A', a.id(), k, Metric.ALL), lang.str("label.zone", "name", a.name(), "kind", kindLabel(k)),
+                        "zone." + a.name() + "." + k.key);
             }
             case "project" -> {
                 if (t.length != 3) return null;
@@ -443,7 +457,7 @@ public final class TsmpPlugin extends JavaPlugin {
         int n = 0;
         for (Project p : projects.values()) { if (n++ >= 2) break; l.add("project." + p.name + ".place"); }
         n = 0;
-        for (Area a : areas) { if (a.owner() == 0 && n++ < 2) l.add("area." + a.name() + ".break"); }
+        for (Area a : areas) { if (a.owner() == 0 && n++ < 2) l.add("zone." + a.name() + ".break"); }
         return String.join(", ", l);
     }
 
@@ -464,14 +478,14 @@ public final class TsmpPlugin extends JavaPlugin {
             }
             return;
         }
-        if (head.equals("area") && parts.length >= 2 && !parts[1].isEmpty()) {
-            Area ar = area(parts[1]);
+        if (head.equals("zone") && parts.length >= 2 && !parts[1].isEmpty()) {
+            Area ar = zone(parts[1]);
             if (ar == null) {
-                String list = areas.isEmpty() ? lang.plain("spec.none") : String.join(", ", areas.stream().map(Area::name).sorted().toList());
-                lang.send(to, "spec.no-area", Lang.p("name", parts[1]), Lang.p("list", list));
+                String list = zones().isEmpty() ? lang.plain("spec.none") : String.join(", ", zones().stream().map(Area::name).sorted().toList());
+                lang.send(to, "spec.no-zone", Lang.p("name", parts[1]), Lang.p("list", list));
             } else {
                 lang.send(to, "spec.bad-kind", Lang.p("kind", parts.length > 2 ? parts[2] : "-"), Lang.p("kinds", kinds),
-                        Lang.p("example", "area." + ar.name() + ".place"));
+                        Lang.p("example", "zone." + ar.name() + ".place"));
             }
             return;
         }
@@ -489,7 +503,7 @@ public final class TsmpPlugin extends JavaPlugin {
         l.add("mined");
         l.add("placed");
         for (String b : counters.knownBlocks()) l.add("block." + b);
-        for (Area a : areas) for (Kind k : Kind.values()) l.add("area." + a.name() + "." + k.key);
+        for (Area a : zones()) for (Kind k : Kind.values()) l.add("zone." + a.name() + "." + k.key);
         for (Project p : projects.values()) for (Kind k : Kind.values()) l.add("project." + p.name + "." + k.key);
         return l;
     }

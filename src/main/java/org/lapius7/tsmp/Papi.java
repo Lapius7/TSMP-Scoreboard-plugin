@@ -46,18 +46,18 @@ final class Papi extends PlaceholderExpansion {
             return s == null ? null : s.label();
         }
         if (lp.startsWith("progress_") || lp.startsWith("remaining_")) {
-            Area a = pl.area(params.substring(params.indexOf('_') + 1));
+            Area a = pl.zone(params.substring(params.indexOf('_') + 1));
             if (a == null) return null;
             Progress.Info i = pl.progress().info(a);
             if (lp.startsWith("progress_")) return String.format(Locale.ROOT, "%.1f", i.pct());
             return pl.value(Kind.PLACE, i.remaining());
         }
         switch (lp) {
-            case "area" -> {
+            case "zone" -> {
                 Area a = areaOf(player);
-                return a == null ? pl.lang().plain("papi.no-area") : a.name();
+                return a == null ? pl.lang().plain("papi.no-zone") : a.name();
             }
-            case "area_type" -> {
+            case "zone_type" -> {
                 Area a = areaOf(player);
                 return a == null ? "" : pl.cfg().type(a.type()).label();
             }
@@ -82,7 +82,7 @@ final class Papi extends PlaceholderExpansion {
         var p = op == null ? null : op.getPlayer();
         if (p == null) return null;
         var l = p.getLocation();
-        Area[] as = pl.areaIndex().at(p.getWorld().getName(), l.getBlockX(), l.getBlockY(), l.getBlockZ());
+        Area[] as = pl.zonesAt(p.getWorld().getName(), l.getBlockX(), l.getBlockY(), l.getBlockZ());
         return as.length > 0 ? as[0] : null;
     }
 }

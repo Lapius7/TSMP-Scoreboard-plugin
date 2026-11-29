@@ -28,7 +28,7 @@ final class Commands implements CommandExecutor, TabCompleter {
 
     private Lang l() { return pl.lang(); }
 
-    private static final List<String> SUBS = List.of("help", "me", "top", "block", "session", "sidebar", "hud", "area", "project",
+    private static final List<String> SUBS = List.of("help", "me", "top", "block", "session", "sidebar", "hud", "zone", "project",
             "log", "board", "wand", "export", "reload", "status");
 
     private boolean can(CommandSender s, String perm) { return s.hasPermission(perm); }
@@ -52,7 +52,7 @@ final class Commands implements CommandExecutor, TabCompleter {
             case "session" -> { if (need(s, "tsmp.use")) session(s, r); }
             case "sidebar", "sb" -> { if (need(s, "tsmp.use")) sidebar(s, r); }
             case "hud" -> { if (need(s, "tsmp.use")) hud(s, r); }
-            case "area" -> area(s, r);
+            case "zone" -> area(s, r);
             case "project" -> project(s, r);
             case "log" -> log(s, r);
             case "board" -> board(s, r);
@@ -150,7 +150,7 @@ final class Commands implements CommandExecutor, TabCompleter {
         for (var x : cells) {
             if (x.m.scope() == 'A' && x.m.kind() != Kind.TIME) {
                 Area ar = pl.areaById(x.m.sid());
-                if (ar != null) l().send(s, "me.area", Lang.p("area", ar.name()), Lang.p("label", pl.kindLabel(x.m.kind())), Lang.p("value", pl.value(x.m.kind(), x.v.sum())));
+                if (ar != null && ar.owner() == 0) l().send(s, "me.area", Lang.p("area", ar.name()), Lang.p("label", pl.kindLabel(x.m.kind())), Lang.p("value", pl.value(x.m.kind(), x.v.sum())));
             } else if (x.m.scope() == 'P' && x.m.kind() != Kind.TIME) {
                 for (Project pr : pl.projects())
                     if (pr.id == x.m.sid()) l().send(s, "me.project", Lang.p("project", pr.name), Lang.p("label", pl.kindLabel(x.m.kind())), Lang.p("value", pl.value(x.m.kind(), x.v.sum())));
@@ -212,7 +212,7 @@ final class Commands implements CommandExecutor, TabCompleter {
         l().send(s, off ? "sidebar.off" : "sidebar.on", Lang.p("spec", want));
     }
 
-    /** /tsmp sidebar all <項目> [タイトル] [world:<ワールド>] [area:<エリア>] [rows:n] | off */
+    /** /tsmp sidebar all <項目> [タイトル] [world:<ワールド>] [zone:<ゾーン>] [rows:n] | off */
     private void sidebarAll(CommandSender s, String[] a) {
         if (!need(s, "tsmp.sidebar.all")) return;
         if (!pl.cfg().sidebarEnabled) { l().send(s, "sidebar.disabled"); return; }
@@ -235,9 +235,9 @@ final class Commands implements CommandExecutor, TabCompleter {
                 world = t.substring(6);
                 if (Bukkit.getWorld(world) == null) { l().send(s, "sidebar.all-bad-world", Lang.p("name", world), Lang.p("list", list(Bukkit.getWorlds().stream().map(org.bukkit.World::getName).toList()))); return; }
                 world = Bukkit.getWorld(world).getName();
-            } else if (lt.startsWith("area:")) {
-                Area x = pl.area(t.substring(5));
-                if (x == null) { l().send(s, "area.not-found", Lang.p("name", t.substring(5)), Lang.p("list", list(areaNames()))); return; }
+            } else if (lt.startsWith("zone:")) {
+                Area x = pl.zone(t.substring(5));
+                if (x == null) { l().send(s, "zone.not-found", Lang.p("name", t.substring(5)), Lang.p("list", list(areaNames()))); return; }
                 area = x.name();
             } else if (lt.startsWith("rows:")) {
                 if (!isPlainNum(t.substring(5)) || Integer.parseInt(t.substring(5)) < 1 || Integer.parseInt(t.substring(5)) > 14) { l().send(s, "sidebar.all-bad-rows"); return; }
@@ -275,17 +275,17 @@ final class Commands implements CommandExecutor, TabCompleter {
         switch (sub) {
             case "list" -> {
                 if (!need(s, "tsmp.use")) return;
-                if (pl.areas().isEmpty()) { l().send(s, "area.none"); return; }
-                l().send(s, "area.list-header", Lang.p("count", pl.areas().size()));
-                for (Area x : pl.areas())
-                    l().send(s, x.owner() == 0 ? "area.list-row" : "area.list-row-owned", Lang.p("owner", ownerName(x)), Lang.p("name", x.name()), Lang.p("type", pl.cfg().type(x.type()).label()),
+                if (pl.zones().isEmpty()) { l().send(s, "zone.none"); return; }
+                l().send(s, "zone.list-header", Lang.p("count", pl.zones().size()));
+                for (Area x : pl.zones())
+                    l().send(s, x.owner() == 0 ? "zone.list-row" : "zone.list-row-owned", Lang.p("owner", ownerName(x)), Lang.p("name", x.name()), Lang.p("type", pl.cfg().type(x.type()).label()),
                             Lang.p("world", x.world()), Lang.p("volume", pl.value(Kind.PLACE, x.volume())),
                             Lang.p("pct", String.format("%.1f", pl.progress().info(x).pct())));
             }
             case "types" -> {
                 if (!need(s, "tsmp.use")) return;
                 for (AreaType t : pl.cfg().types.values())
-                    l().send(s, "area.type-row", Lang.p("key", t.key()), Lang.p("label", t.label()),
+                    l().send(s, "zone.type-row", Lang.p("key", t.key()), Lang.p("label", t.label()),
                             Lang.p("count", t.count().stream().map(pl::kindLabel).collect(Collectors.joining("/"))),
                             Lang.p("progress", pl.kindLabel(t.progress())));
             }
@@ -294,14 +294,14 @@ final class Commands implements CommandExecutor, TabCompleter {
                 Area x = needArea(s, r, 0);
                 if (x == null) return;
                 Progress.Info pi = pl.progress().info(x);
-                l().send(s, "area.info", Lang.p("name", x.name()), Lang.p("world", x.world()), Lang.p("type", pl.cfg().type(x.type()).label()),
+                l().send(s, "zone.info", Lang.p("name", x.name()), Lang.p("world", x.world()), Lang.p("type", pl.cfg().type(x.type()).label()),
                         Lang.p("from", x.x1() + "," + x.y1() + "," + x.z1()), Lang.p("to", x.x2() + "," + x.y2() + "," + x.z2()),
                         Lang.p("volume", pl.value(Kind.PLACE, x.volume())), Lang.p("by", x.createdBy()), Lang.p("at", pl.whenFull(x.createdAt())));
-                l().send(s, "area.progress", Lang.p("pct", String.format("%.1f", pi.pct())), Lang.p("done", pl.value(Kind.PLACE, pi.done())),
+                l().send(s, "zone.progress", Lang.p("pct", String.format("%.1f", pi.pct())), Lang.p("done", pl.value(Kind.PLACE, pi.done())),
                         Lang.p("remaining", pl.value(Kind.PLACE, pi.remaining())));
                 for (Kind k : new Kind[]{Kind.PLACE, Kind.BREAK, Kind.LEVEL}) {
                     Metric m = new Metric('A', x.id(), k, Metric.ALL);
-                    l().send(s, "area.total", Lang.p("label", pl.kindLabel(k)), Lang.p("value", pl.value(k, pl.counters().total(m))),
+                    l().send(s, "zone.total", Lang.p("label", pl.kindLabel(k)), Lang.p("value", pl.value(k, pl.counters().total(m))),
                             Lang.p("people", pl.counters().sorted(m).size()));
                 }
             }
@@ -311,7 +311,7 @@ final class Commands implements CommandExecutor, TabCompleter {
                 if (x == null) return;
                 UUID u = r.length > 1 ? pl.uuidOf(r[1]) : (s instanceof Player p ? p.getUniqueId() : null);
                 if (u == null) { l().send(s, "no-player", Lang.p("name", r.length > 1 ? r[1] : "-")); return; }
-                l().send(s, "area.stats-header", Lang.p("area", x.name()), Lang.p("name", pl.nameOf(u)));
+                l().send(s, "zone.stats-header", Lang.p("area", x.name()), Lang.p("name", pl.nameOf(u)));
                 for (Kind k : new Kind[]{Kind.PLACE, Kind.BREAK, Kind.LEVEL, Kind.TIME}) {
                     Metric m = new Metric('A', x.id(), k, Metric.ALL);
                     int rk = pl.counters().rank(m, u);
@@ -323,17 +323,17 @@ final class Commands implements CommandExecutor, TabCompleter {
                 Area x = needArea(s, r, 0);
                 if (x == null) return;
                 String k = r.length > 1 ? r[1] : "place";
-                Spec sp = pl.resolve("area." + x.name() + "." + k);
-                if (sp == null) { pl.badSpec(s, "area." + x.name() + "." + k); return; }
+                Spec sp = pl.resolve("zone." + x.name() + "." + k);
+                if (sp == null) { pl.badSpec(s, "zone." + x.name() + "." + k); return; }
                 showTop(s, sp, r.length > 2 ? num(r[2], 1) : 1);
             }
             case "inside", "here" -> {
                 if (!need(s, "tsmp.use")) return;
                 if (!(s instanceof Player p)) { l().send(s, "player-only"); return; }
                 Location lo = p.getLocation();
-                Area[] as = pl.areaIndex().at(p.getWorld().getName(), lo.getBlockX(), lo.getBlockY(), lo.getBlockZ());
-                if (as.length == 0) { l().send(s, "area.outside"); return; }
-                for (Area x : as) l().send(s, "area.inside", Lang.p("name", x.name()), Lang.p("type", pl.cfg().type(x.type()).label()));
+                Area[] as = pl.zonesAt(p.getWorld().getName(), lo.getBlockX(), lo.getBlockY(), lo.getBlockZ());
+                if (as.length == 0) { l().send(s, "zone.outside"); return; }
+                for (Area x : as) l().send(s, "zone.inside", Lang.p("name", x.name()), Lang.p("type", pl.cfg().type(x.type()).label()));
             }
             case "pos1", "pos2" -> {
                 if (!need(s, "tsmp.area")) return;
@@ -352,9 +352,9 @@ final class Commands implements CommandExecutor, TabCompleter {
                 if (!need(s, "tsmp.area")) return;
                 Area x = needArea(s, r, 0);
                 if (x == null) return;
-                if (r.length < 2 || !pl.cfg().types.containsKey(r[1].toLowerCase(Locale.ROOT))) { l().send(s, "area.bad-type", Lang.p("type", r.length < 2 ? "-" : r[1])); return; }
+                if (r.length < 2 || !pl.cfg().types.containsKey(r[1].toLowerCase(Locale.ROOT))) { l().send(s, "zone.bad-type", Lang.p("type", r.length < 2 ? "-" : r[1])); return; }
                 pl.putArea(x.withType(r[1].toLowerCase(Locale.ROOT)));
-                l().send(s, "area.type-set", Lang.p("name", x.name()), Lang.p("type", pl.cfg().type(r[1]).label()));
+                l().send(s, "zone.type-set", Lang.p("name", x.name()), Lang.p("type", pl.cfg().type(r[1]).label()));
             }
             case "tp" -> {
                 if (!need(s, "tsmp.area")) return;
@@ -362,7 +362,7 @@ final class Commands implements CommandExecutor, TabCompleter {
                 Area x = needArea(s, r, 0);
                 if (x == null) return;
                 World w = Bukkit.getWorld(x.world());
-                if (w == null) { l().send(s, "area.no-world", Lang.p("world", x.world())); return; }
+                if (w == null) { l().send(s, "zone.no-world", Lang.p("world", x.world())); return; }
                 int cx = (x.x1() + x.x2()) / 2, cz = (x.z1() + x.z2()) / 2;
                 p.teleportAsync(new Location(w, cx + 0.5, x.y2() + 2, cz + 0.5));
             }
@@ -370,21 +370,20 @@ final class Commands implements CommandExecutor, TabCompleter {
                 if (!need(s, "tsmp.area")) return;
                 Area x = needArea(s, r, 0);
                 if (x == null) return;
-                if (r.length < 2 || !r[1].equalsIgnoreCase("confirm")) { l().send(s, "confirm-needed", Lang.p("cmd", "/tsmp area reset " + x.name() + " confirm")); return; }
+                if (r.length < 2 || !r[1].equalsIgnoreCase("confirm")) { l().send(s, "confirm-needed", Lang.p("cmd", "/tsmp zone reset " + x.name() + " confirm")); return; }
                 pl.clearScope('A', x.id());
-                l().send(s, "area.reset", Lang.p("name", x.name()));
+                l().send(s, "zone.reset", Lang.p("name", x.name()));
             }
             case "delete", "remove" -> {
                 if (!need(s, "tsmp.area")) return;
                 Area x = needArea(s, r, 0);
                 if (x == null) return;
-                if (x.owner() != 0) { l().send(s, "area.owned", Lang.p("name", x.name()), Lang.p("project", ownerName(x))); return; }
-                if (r.length < 2 || !r[1].equalsIgnoreCase("confirm")) { l().send(s, "confirm-needed", Lang.p("cmd", "/tsmp area delete " + x.name() + " confirm")); return; }
+                if (r.length < 2 || !r[1].equalsIgnoreCase("confirm")) { l().send(s, "confirm-needed", Lang.p("cmd", "/tsmp zone delete " + x.name() + " confirm")); return; }
                 var detached = pl.removeArea(x);
-                l().send(s, "area.deleted", Lang.p("name", x.name()));
-                for (Project dp : detached) l().send(s, "area.detached", Lang.p("project", dp.name), Lang.p("name", x.name()));
+                l().send(s, "zone.deleted", Lang.p("name", x.name()));
+                for (Project dp : detached) l().send(s, "zone.detached", Lang.p("project", dp.name), Lang.p("name", x.name()));
             }
-            default -> usage(s, "area");
+            default -> usage(s, "zone");
         }
     }
 
@@ -399,9 +398,9 @@ final class Commands implements CommandExecutor, TabCompleter {
     }
 
     private Area needArea(CommandSender s, String[] r, int i) {
-        if (r.length <= i) { usage(s, "area"); return null; }
-        Area x = pl.area(r[i]);
-        if (x == null) l().send(s, "area.not-found", Lang.p("name", r[i]), Lang.p("list", list(areaNames())));
+        if (r.length <= i) { usage(s, "zone"); return null; }
+        Area x = pl.zone(r[i]);
+        if (x == null) l().send(s, "zone.not-found", Lang.p("name", r[i]), Lang.p("list", list(areaNames())));
         return x;
     }
 
@@ -427,28 +426,28 @@ final class Commands implements CommandExecutor, TabCompleter {
     private void areaCreate(CommandSender s, String[] r) {
         if (!need(s, "tsmp.area")) return;
         if (!(s instanceof Player p)) { l().send(s, "player-only"); return; }
-        if (r.length < 1) { usage(s, "area-create"); return; }
+        if (r.length < 1) { usage(s, "zone-create"); return; }
         String name = r[0];
         if (!TsmpPlugin.NAME.matcher(name).matches()) { l().send(s, "bad-name"); return; }
-        if (pl.area(name) != null) { l().send(s, "area.exists", Lang.p("name", name)); return; }
+        if (pl.zone(name) != null) { l().send(s, "zone.exists", Lang.p("name", name)); return; }
         String type = "all";
         int idx = 1;
         if (r.length > 1 && !isNum(r[1])) {
             type = r[1].toLowerCase(Locale.ROOT);
-            if (!pl.cfg().types.containsKey(type)) { l().send(s, "area.bad-type", Lang.p("type", r[1])); return; }
+            if (!pl.cfg().types.containsKey(type)) { l().send(s, "zone.bad-type", Lang.p("type", r[1])); return; }
             idx = 2;
         }
         int[] c = coords(r, idx, p);
         String world = p.getWorld().getName();
         if (c == null) {
             var sel = pl.collector().sel(p.getUniqueId());
-            if (sel == null || sel.p1() == null || sel.p2() == null) { l().send(s, "area.no-selection"); return; }
+            if (sel == null || sel.p1() == null || sel.p2() == null) { l().send(s, "zone.no-selection"); return; }
             world = sel.world();
             c = new int[]{sel.p1()[0], sel.p1()[1], sel.p1()[2], sel.p2()[0], sel.p2()[1], sel.p2()[2]};
         }
         Area x = Area.of(pl.newAreaId(), name, world, c[0], c[1], c[2], c[3], c[4], c[5], type, s.getName(), System.currentTimeMillis(), 0);
         pl.putArea(x);
-        l().send(s, "area.created", Lang.p("name", name), Lang.p("volume", pl.value(Kind.PLACE, x.volume())), Lang.p("type", pl.cfg().type(type).label()));
+        l().send(s, "zone.created", Lang.p("name", name), Lang.p("volume", pl.value(Kind.PLACE, x.volume())), Lang.p("type", pl.cfg().type(type).label()));
     }
 
     private void areaRedefine(CommandSender s, String[] r) {
@@ -460,13 +459,13 @@ final class Commands implements CommandExecutor, TabCompleter {
         String world = p.getWorld().getName();
         if (c == null) {
             var sel = pl.collector().sel(p.getUniqueId());
-            if (sel == null || sel.p1() == null || sel.p2() == null) { l().send(s, "area.no-selection"); return; }
+            if (sel == null || sel.p1() == null || sel.p2() == null) { l().send(s, "zone.no-selection"); return; }
             world = sel.world();
             c = new int[]{sel.p1()[0], sel.p1()[1], sel.p1()[2], sel.p2()[0], sel.p2()[1], sel.p2()[2]};
         }
         Area n = x.withBounds(world, c[0], c[1], c[2], c[3], c[4], c[5]);
         pl.putArea(n);
-        l().send(s, "area.redefined", Lang.p("name", x.name()), Lang.p("volume", pl.value(Kind.PLACE, n.volume())));
+        l().send(s, "zone.redefined", Lang.p("name", x.name()), Lang.p("volume", pl.value(Kind.PLACE, n.volume())));
     }
 
     // ---------- プロジェクト ----------
@@ -537,7 +536,7 @@ final class Commands implements CommandExecutor, TabCompleter {
                 if (p.active() && !p.counting()) l().send(s, "project.no-range", Lang.p("name", p.name));
                 for (Kind k : new Kind[]{Kind.PLACE, Kind.BREAK, Kind.LEVEL}) {
                     Metric m = new Metric('P', p.id, k, Metric.ALL);
-                    l().send(s, "area.total", Lang.p("label", pl.kindLabel(k)), Lang.p("value", pl.value(k, pl.counters().total(m))), Lang.p("people", pl.counters().sorted(m).size()));
+                    l().send(s, "zone.total", Lang.p("label", pl.kindLabel(k)), Lang.p("value", pl.value(k, pl.counters().total(m))), Lang.p("people", pl.counters().sorted(m).size()));
                 }
             }
             case "top" -> {
@@ -581,9 +580,8 @@ final class Commands implements CommandExecutor, TabCompleter {
         }
         Area link = null;
         if (areaArg != null) {
-            link = pl.area(areaArg);
-            if (link == null) { l().send(s, "area.not-found", Lang.p("name", areaArg), Lang.p("list", list(areaNames()))); return; }
-            if (link.owner() != 0) { l().send(s, "area.owned", Lang.p("name", link.name()), Lang.p("project", ownerName(link))); return; }
+            link = pl.zone(areaArg);
+            if (link == null) { l().send(s, "zone.not-found", Lang.p("name", areaArg), Lang.p("list", list(areaNames()))); return; }
         }
         Project p = new Project(pl.newProjectId(), name, all, link == null ? new int[0] : new int[]{link.id()}, System.currentTimeMillis(), 0);
         pl.putProject(p);
@@ -605,13 +603,13 @@ final class Commands implements CommandExecutor, TabCompleter {
         switch (sub) {
             case "list" -> {
                 var rs = pl.rangesOf(p);
-                l().send(s, "project.range-header", Lang.p("name", p.name), Lang.p("count", rs.size()), Lang.p("all", l().plain(p.all ? "project.all-on" : "project.all-off")));
+                l().send(s, "project.range-header", Lang.p("name", p.name), Lang.p("count", rs.size()), Lang.p("total", pl.value(Kind.PLACE, rangeTotal(rs))), Lang.p("all", l().plain(p.all ? "project.all-on" : "project.all-off")));
                 if (rs.isEmpty()) l().send(s, "project.no-range", Lang.p("name", p.name));
                 int i = 1;
                 for (Area a : rs)
-                    l().send(s, "project.range-row", Lang.p("no", i++), Lang.p("name", a.name()), Lang.p("type", pl.cfg().type(a.type()).label()), Lang.p("world", a.world()),
+                    l().send(s, "project.range-row", Lang.p("no", i++), Lang.p("type", pl.cfg().type(a.type()).label()), Lang.p("world", a.world()),
                             Lang.p("from", a.x1() + "," + a.y1() + "," + a.z1()), Lang.p("to", a.x2() + "," + a.y2() + "," + a.z2()),
-                            Lang.p("volume", pl.value(Kind.PLACE, a.volume())), Lang.p("kind", l().plain(a.owner() == p.id ? "project.range-own" : "project.range-kind-linked")));
+                            Lang.p("volume", pl.value(Kind.PLACE, a.volume())), Lang.p("kind", a.owner() == p.id ? "" : l().str("project.range-kind-linked", "name", a.name())));
             }
             case "all" -> {
                 String w = x.length > 0 ? x[0].toLowerCase(Locale.ROOT) : "";
@@ -629,7 +627,7 @@ final class Commands implements CommandExecutor, TabCompleter {
                 int idx = 0;
                 if (x.length > 0 && !isNum(x[0])) {
                     type = x[0].toLowerCase(Locale.ROOT);
-                    if (!pl.cfg().types.containsKey(type)) { l().send(s, "area.bad-type", Lang.p("type", x[0])); return; }
+                    if (!pl.cfg().types.containsKey(type)) { l().send(s, "zone.bad-type", Lang.p("type", x[0])); return; }
                     idx = 1;
                 }
                 int[] c = coords(x, idx, pp);
@@ -643,21 +641,22 @@ final class Commands implements CommandExecutor, TabCompleter {
                 }
                 Area na = Area.of(pl.newAreaId(), pl.newRangeName(p), world, c[0], c[1], c[2], c[3], c[4], c[5], type, s.getName(), System.currentTimeMillis(), p.id);
                 Area clash = overlapping(p, na);
-                if (clash != null) { l().send(s, "project.range-overlap", Lang.p("name", clash.name())); return; }
+                if (clash != null) { l().send(s, "project.range-overlap", Lang.p("no", pl.rangesOf(p).indexOf(clash) + 1)); return; }
                 pl.putArea(na);
                 p.addArea(na.id());
                 pl.putProject(p);
-                l().send(s, "project.range-added", Lang.p("project", p.name), Lang.p("name", na.name()), Lang.p("volume", pl.value(Kind.PLACE, na.volume())));
+                var all = pl.rangesOf(p);
+                l().send(s, "project.range-added", Lang.p("project", p.name), Lang.p("no", all.size()), Lang.p("volume", pl.value(Kind.PLACE, na.volume())),
+                        Lang.p("count", all.size()), Lang.p("total", pl.value(Kind.PLACE, rangeTotal(all))));
             }
             case "link" -> {
                 if (x.length < 1) { usage(s, "project-area-link"); return; }
                 if (p.all) { l().send(s, "project.all-blocks", Lang.p("name", p.name)); return; }
-                Area a = pl.area(x[0]);
-                if (a == null) { l().send(s, "area.not-found", Lang.p("name", x[0]), Lang.p("list", list(areaNames()))); return; }
-                if (a.owner() != 0) { l().send(s, "area.owned", Lang.p("name", a.name()), Lang.p("project", ownerName(a))); return; }
+                Area a = pl.zone(x[0]);
+                if (a == null) { l().send(s, "zone.not-found", Lang.p("name", x[0]), Lang.p("list", list(areaNames()))); return; }
                 if (p.has(a.id())) { l().send(s, "project.range-dup", Lang.p("name", a.name()), Lang.p("project", p.name)); return; }
                 Area clash = overlapping(p, a);
-                if (clash != null) { l().send(s, "project.range-overlap", Lang.p("name", clash.name())); return; }
+                if (clash != null) { l().send(s, "project.range-overlap", Lang.p("no", pl.rangesOf(p).indexOf(clash) + 1)); return; }
                 p.addArea(a.id());
                 pl.putProject(p);
                 l().send(s, "project.range-linked", Lang.p("project", p.name), Lang.p("name", a.name()));
@@ -665,23 +664,31 @@ final class Commands implements CommandExecutor, TabCompleter {
             case "remove", "delete" -> {
                 if (x.length < 1) { usage(s, "project-area-remove"); return; }
                 var rs = pl.rangesOf(p);
-                Area a = null;
-                for (Area t : rs) if (t.name().equalsIgnoreCase(x[0])) a = t;
-                if (a == null && isPlainNum(x[0])) { int n = Integer.parseInt(x[0]); if (n >= 1 && n <= rs.size()) a = rs.get(n - 1); }
-                if (a == null) { l().send(s, "project.range-not-found", Lang.p("name", x[0]), Lang.p("project", p.name), Lang.p("list", list(rs.stream().map(Area::name).toList()))); return; }
+                if (!isPlainNum(x[0]) || Integer.parseInt(x[0]) < 1 || Integer.parseInt(x[0]) > rs.size()) {
+                    l().send(s, "project.range-not-found", Lang.p("no", x[0]), Lang.p("project", p.name), Lang.p("count", rs.size()));
+                    return;
+                }
+                int no = Integer.parseInt(x[0]);
+                Area a = rs.get(no - 1);
                 boolean own = a.owner() == p.id;
                 if (x.length < 2 || !x[1].equalsIgnoreCase("confirm")) {
-                    l().send(s, own ? "project.range-remove-warn" : "project.range-unlink-warn", Lang.p("name", a.name()));
-                    l().send(s, "confirm-needed", Lang.p("cmd", "/tsmp project area " + p.name + " remove " + a.name() + " confirm"));
+                    l().send(s, own ? "project.range-remove-warn" : "project.range-unlink-warn", Lang.p("no", no), Lang.p("name", a.name()));
+                    l().send(s, "confirm-needed", Lang.p("cmd", "/tsmp project area " + p.name + " remove " + no + " confirm"));
                     return;
                 }
                 if (own) pl.removeArea(a);
                 else { p.removeArea(a.id()); pl.putProject(p); }
-                l().send(s, "project.range-removed", Lang.p("project", p.name), Lang.p("name", a.name()));
+                l().send(s, "project.range-removed", Lang.p("project", p.name), Lang.p("no", no), Lang.p("count", pl.rangesOf(p).size()));
                 if (p.active() && !p.counting()) l().send(s, "project.no-range", Lang.p("name", p.name));
             }
             default -> usage(s, "project-area");
         }
+    }
+
+    private static long rangeTotal(List<Area> rs) {
+        long t = 0;
+        for (Area a : rs) t += a.volume();
+        return t;
     }
 
     private static boolean isPlainNum(String t) {
@@ -721,7 +728,7 @@ final class Commands implements CommandExecutor, TabCompleter {
 
     private String areaName(int id) {
         Area x = pl.areaById(id);
-        return x == null ? "?" : x.name();
+        return x == null ? "?" : x.owner() == 0 ? x.name() : ownerName(x);
     }
 
     private Project needProject(CommandSender s, String[] r) {
@@ -752,13 +759,13 @@ final class Commands implements CommandExecutor, TabCompleter {
                     scoped = true;
                     d.add("p:" + v);
                 }
-                case "a" -> {
-                    Area x = pl.area(v);
-                    if (x == null) { l().send(s, "area.not-found", Lang.p("name", v), Lang.p("list", list(areaNames()))); return null; }
+                case "z" -> {
+                    Area x = pl.zone(v);
+                    if (x == null) { l().send(s, "zone.not-found", Lang.p("name", v), Lang.p("list", list(areaNames()))); return null; }
                     world = x.world();
                     box = new int[]{x.x1(), x.y1(), x.z1(), x.x2(), x.y2(), x.z2()};
                     scoped = true;
-                    d.add("a:" + x.name());
+                    d.add("z:" + x.name());
                 }
                 case "r" -> {
                     if (!(s instanceof Player pp)) { l().send(s, "player-only"); return null; }
@@ -955,7 +962,7 @@ final class Commands implements CommandExecutor, TabCompleter {
     }
 
     private void status(CommandSender s) {
-        l().send(s, "status", Lang.p("version", pl.getPluginMeta().getVersion()), Lang.p("areas", pl.areas().size()),
+        l().send(s, "status", Lang.p("version", pl.getPluginMeta().getVersion()), Lang.p("areas", pl.zones().size()),
                 Lang.p("projects", pl.projects().size()), Lang.p("active", pl.activeProjects().length),
                 Lang.p("queued", pl.blockLog().queued()), Lang.p("dropped", pl.blockLog().dropped),
                 Lang.p("ignored", pl.ignoredCount.get()), Lang.p("flush", pl.store().lastFlushRows()),
@@ -984,8 +991,8 @@ final class Commands implements CommandExecutor, TabCompleter {
         return o.size() > TAB_MAX ? new ArrayList<>(o.subList(0, TAB_MAX)) : o;
     }
 
-    private List<String> areaNames() { return pl.areas().stream().map(Area::name).toList(); }
-    private List<String> standingNames() { return pl.areas().stream().filter(a -> a.owner() == 0).map(Area::name).toList(); }
+    private List<String> areaNames() { return pl.zones().stream().map(Area::name).toList(); }
+    private List<String> standingNames() { return pl.zones().stream().filter(a -> a.owner() == 0).map(Area::name).toList(); }
     private List<String> projectNames() { return pl.projects().stream().map(p -> p.name).toList(); }
     private List<String> kindKeys() { return List.of("place", "break", "level", "move", "time"); }
     private static final List<String> PAGES = List.of("1", "2", "3");
@@ -1025,7 +1032,7 @@ final class Commands implements CommandExecutor, TabCompleter {
             case "session" -> { return n == 1 && can(s, "tsmp.use") ? f(List.of("reset"), cur) : List.of(); }
             case "sidebar", "sb" -> { return tabSidebar(s, a, n, cur); }
             case "hud" -> { return n == 1 && can(s, "tsmp.use") ? f(List.of("off", "on", "actionbar", "bossbar"), cur) : List.of(); }
-            case "area" -> { return tabArea(s, a, n, cur); }
+            case "zone" -> { return tabArea(s, a, n, cur); }
             case "project" -> { return tabProject(s, a, n, cur); }
             case "log" -> { return tabLog(s, a, n, cur); }
             case "board" -> { return tabBoard(s, a, n, cur); }
@@ -1057,12 +1064,12 @@ final class Commands implements CommandExecutor, TabCompleter {
         if (a[2].equalsIgnoreCase("off")) return List.of();
         String lc = cur.toLowerCase(Locale.ROOT);
         if (lc.startsWith("world:")) return f(Bukkit.getWorlds().stream().map(w -> "world:" + w.getName()).toList(), cur);
-        if (lc.startsWith("area:")) return f(areaNames().stream().map(x -> "area:" + x).toList(), cur);
+        if (lc.startsWith("zone:")) return f(areaNames().stream().map(x -> "zone:" + x).toList(), cur);
         if (lc.startsWith("rows:")) return f(List.of("rows:5", "rows:10", "rows:14"), cur);
         List<String> l = new ArrayList<>();
         String joined = String.join(" ", a).toLowerCase(Locale.ROOT);
         if (!joined.contains(" world:")) l.add("world:");
-        if (!joined.contains(" area:")) l.add("area:");
+        if (!joined.contains(" zone:")) l.add("zone:");
         if (!joined.contains(" rows:")) l.add("rows:");
         if (n == 3) l.add("<タイトル>");
         return f(l, cur);
@@ -1172,12 +1179,12 @@ final class Commands implements CommandExecutor, TabCompleter {
             }
             case "link" -> {
                 if (n != 4) return List.of();
-                return f(pl.areas().stream().filter(x -> x.owner() == 0 && !p.has(x.id())).map(Area::name).toList(), cur);
+                return f(pl.zones().stream().filter(x -> x.owner() == 0 && !p.has(x.id())).map(Area::name).toList(), cur);
             }
             case "remove", "delete" -> {
                 if (n == 4) {
-                    List<String> l = new ArrayList<>(pl.rangesOf(p).stream().map(Area::name).toList());
-                    for (int i = 1, sz = l.size(); i <= sz; i++) l.add(Integer.toString(i));
+                    List<String> l = new ArrayList<>();
+                    for (int i = 1, sz = pl.rangesOf(p).size(); i <= sz; i++) l.add(Integer.toString(i));
                     return f(l, cur);
                 }
                 return n == 5 ? f(List.of("confirm"), cur) : List.of();
@@ -1200,11 +1207,11 @@ final class Commands implements CommandExecutor, TabCompleter {
         if (!(isLook && look) && !(isBack && back)) return List.of();
         String lc = cur.toLowerCase(Locale.ROOT);
         if (lc.startsWith("p:")) return f(pl.knownNames().stream().map(x -> "p:" + x).toList(), cur);
-        if (lc.startsWith("a:")) return f(areaNames().stream().map(x -> "a:" + x).toList(), cur);
+        if (lc.startsWith("z:")) return f(areaNames().stream().map(x -> "z:" + x).toList(), cur);
         if (lc.startsWith("t:")) return f(List.of("t:30m", "t:1h", "t:6h", "t:1d", "t:7d"), cur);
         if (lc.startsWith("r:")) return f(List.of("r:10", "r:30", "r:100"), cur);
         List<String> l = new ArrayList<>();
-        for (String k : List.of("p:", "a:", "t:", "r:")) {
+        for (String k : List.of("p:", "z:", "t:", "r:")) {
             boolean used = Arrays.stream(a, 2, a.length - 1).anyMatch(x -> x.toLowerCase(Locale.ROOT).startsWith(k));
             if (!used) l.add(k);
         }

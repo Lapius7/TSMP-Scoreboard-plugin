@@ -3,7 +3,10 @@ package org.lapius7.tsmp;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Color;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Bukkit;
+import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
@@ -18,6 +21,17 @@ import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryMoveItemEvent;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.inventory.PrepareAnvilEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.inventory.PrepareItemCraftEvent;
+import org.bukkit.event.inventory.PrepareSmithingEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -70,6 +84,46 @@ final class Collector implements Listener {
     Session session(UUID u) { return sessions.computeIfAbsent(u, k -> new Session()); }
 
     Session sessionOrNull(UUID u) { return sessions.get(u); }
+
+    // ---- 選択範囲のパーティクル(棒を持っている本人にだけ見える) ----
+    private static final double SHOW_RANGE = 48;
+    private static final int MAX_POINTS_PER_EDGE = 40;
+
+    void startPreview() {
+        Bukkit.getScheduler().runTaskTimer(pl, () -> {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                if (!isWand(p.getInventory().getItemInMainHand()) && !isWand(p.getInventory().getItemInOffHand())) continue;
+                Sel sl = sels.get(p.getUniqueId());
+                if (sl == null || !sl.world().equals(p.getWorld().getName())) continue;
+                Particle.DustOptions edge = new Particle.DustOptions(Color.AQUA, 1.0f);
+                if (sl.p1() != null && sl.p2() != null) {
+                    box(p, Math.min(sl.p1()[0], sl.p2()[0]), Math.min(sl.p1()[1], sl.p2()[1]), Math.min(sl.p1()[2], sl.p2()[2]),
+                            Math.max(sl.p1()[0], sl.p2()[0]) + 1, Math.max(sl.p1()[1], sl.p2()[1]) + 1, Math.max(sl.p1()[2], sl.p2()[2]) + 1, edge);
+                }
+                if (sl.p1() != null) box(p, sl.p1()[0], sl.p1()[1], sl.p1()[2], sl.p1()[0] + 1, sl.p1()[1] + 1, sl.p1()[2] + 1, new Particle.DustOptions(Color.LIME, 1.2f));
+                if (sl.p2() != null) box(p, sl.p2()[0], sl.p2()[1], sl.p2()[2], sl.p2()[0] + 1, sl.p2()[1] + 1, sl.p2()[2] + 1, new Particle.DustOptions(Color.RED, 1.2f));
+            }
+        }, 10L, 10L);
+    }
+
+    private void box(Player p, double x1, double y1, double z1, double x2, double y2, double z2, Particle.DustOptions o) {
+        double[] xs = {x1, x2}, ys = {y1, y2}, zs = {z1, z2};
+        for (double y : ys) for (double z : zs) line(p, x1, y, z, x2, y, z, o);
+        for (double x : xs) for (double z : zs) line(p, x, y1, z, x, y2, z, o);
+        for (double x : xs) for (double y : ys) line(p, x, y, z1, x, y, z2, o);
+    }
+
+    private void line(Player p, double ax, double ay, double az, double bx, double by, double bz, Particle.DustOptions o) {
+        double len = Math.abs(bx - ax) + Math.abs(by - ay) + Math.abs(bz - az);
+        int n = (int) Math.min(MAX_POINTS_PER_EDGE, Math.max(1, Math.ceil(len / 0.5)));
+        Location pl0 = p.getLocation();
+        for (int i = 0; i <= n; i++) {
+            double t = (double) i / n, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, z = az + (bz - az) * t;
+            double dx = x - pl0.getX(), dy = y - pl0.getY(), dz = z - pl0.getZ();
+            if (dx * dx + dy * dy + dz * dz > SHOW_RANGE * SHOW_RANGE) continue;
+            p.spawnParticle(Particle.DUST, x, y, z, 1, 0, 0, 0, 0, o);
+        }
+    }
 
     Sel sel(UUID u) { return sels.get(u); }
 
@@ -229,6 +283,67 @@ final class Collector implements Listener {
         meta.getPersistentDataContainer().set(wandKey, PersistentDataType.BYTE, (byte) 1);
         it.setItemMeta(meta);
         return it;
+    }
+
+    /** 棒は自分のインベントリ以外(チェスト・かまど・ホッパー等)へ入れられない。 */
+    @EventHandler(ignoreCancelled = true)
+    public void onWandClick(InventoryClickEvent e) {
+        InventoryType t = e.getView().getTopInventory().getType();
+        if (t == InventoryType.CRAFTING || t == InventoryType.PLAYER) return;
+        boolean wand = isWand(e.getCursor()) || isWand(e.getCurrentItem());
+        if (!wand && e.getClick() == ClickType.NUMBER_KEY && e.getHotbarButton() >= 0)
+            wand = isWand(e.getWhoClicked().getInventory().getItem(e.getHotbarButton()));
+        if (!wand && e.getClick() == ClickType.SWAP_OFFHAND) wand = isWand(e.getWhoClicked().getInventory().getItemInOffHand());
+        if (wand) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onWandDrag(InventoryDragEvent e) {
+        if (!isWand(e.getOldCursor())) return;
+        int top = e.getView().getTopInventory().getSize();
+        InventoryType t = e.getView().getTopInventory().getType();
+        if (t == InventoryType.CRAFTING || t == InventoryType.PLAYER) return;
+        for (int slot : e.getRawSlots()) if (slot < top) { e.setCancelled(true); return; }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onWandMove(InventoryMoveItemEvent e) {
+        if (isWand(e.getItem())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onWandEntity(PlayerInteractEntityEvent e) {
+        if (isWand(e.getPlayer().getInventory().getItem(e.getHand()))) e.setCancelled(true);
+    }
+
+    private boolean hasWand(ItemStack[] items) {
+        for (ItemStack it : items) if (isWand(it)) return true;
+        return false;
+    }
+
+    /** 棒は捨てると消える。 */
+    @EventHandler(ignoreCancelled = true)
+    public void onWandDrop(PlayerDropItemEvent e) {
+        if (isWand(e.getItemDrop().getItemStack())) e.getItemDrop().remove();
+    }
+
+    @EventHandler
+    public void onWandDeath(PlayerDeathEvent e) { e.getDrops().removeIf(this::isWand); }
+
+    /** 棒は素材として使えない(作業台・金床・鍛冶台)。 */
+    @EventHandler
+    public void onWandCraft(PrepareItemCraftEvent e) {
+        if (hasWand(e.getInventory().getMatrix())) e.getInventory().setResult(null);
+    }
+
+    @EventHandler
+    public void onWandAnvil(PrepareAnvilEvent e) {
+        if (hasWand(e.getInventory().getContents())) e.setResult(null);
+    }
+
+    @EventHandler
+    public void onWandSmith(PrepareSmithingEvent e) {
+        if (hasWand(e.getInventory().getContents())) e.setResult(null);
     }
 
     private boolean isWand(ItemStack it) {
