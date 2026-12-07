@@ -285,6 +285,7 @@ public final class TsmpPlugin extends JavaPlugin {
         boolean timed = d > 0 && (kind == Kind.BREAK || kind == Kind.PLACE);
         long now = timed ? System.currentTimeMillis() : 0;
         counters.add(Metric.global(kind), u, d);
+        if (timed) counters.touch(Metric.global(Kind.TIME), u, now, cf.projectIdleMs); // 全体の活動時間(0.6.1 から)
         if (block != null && (kind == Kind.BREAK || kind == Kind.PLACE)) counters.add(new Metric('G', 0, kind, block), u, d);
         if (lvl) counters.add(Metric.global(Kind.LEVEL), u, d);
         Area[] as = areaIdx.at(world, x, y, z);
