@@ -104,6 +104,7 @@ Paper 26.3 と Java 25 が必要です。PlaceholderAPI は任意で、プレー
 | `/tsmp vars [プレイヤー] [絞り込み] [ページ]`(別名 `placeholders`) | `tsmp.use`、他人は `tsmp.vars.others`(OP) | `%tsmp_…%` の変数を、説明と現在値つきで分類して一覧表示(基本・ブロック別・ゾーン・プロジェクト・順位・全体合計・今回の作業)。絞り込みはグループ名・名前の一部・ゾーン名・プロジェクト名・`block.*` のような `*` つきの指定で、`*` つきなら値が 0 のブロックも出ます。名前をクリックすると入力欄に入り、ホバーで使える場所が分かります。`vars <変数名>` で 1 つの詳細(説明・上位3・PAPI 表記・コマンド例) |
 | `/tsmp vars export [プレイヤー]` | `tsmp.export`(OP) | 変数一覧を CSV で書き出し |
 | `/tsmp export [項目\|all]` | `tsmp.export`(OP) | `plugins/TSMP-Scoreboard/exports/` に CSV を書き出し |
+| `/tsmp import <plan\|vanilla\|confirm\|cancel\|undo\|status>` | `tsmp.import`(OP) | 過去データの取り込み(プレビュー・バックアップ・取り消し) |
 | `/tsmp reload` / `/tsmp status` | `tsmp.reload`(OP) | 設定と lang の再読み込み、内部状態の表示 |
 
 `tsmp.admin` は、上の OP 権限をすべて含む親ノードです。タブ補完には、実行者が使えるものだけが出ます。
@@ -159,6 +160,22 @@ Paper 26.3 と Java 25 が必要です。PlaceholderAPI は任意で、プレー
 | `mine`(採掘) | 破壊 | 壊した数 |
 
 種別は `config.yml` の `area-types`(キー名は旧称のまま)で定義します。変更や追加ができます。
+
+### 過去データの取り込み
+
+`/tsmp import plan|vanilla`(権限 `tsmp.import`、OP)で、TSMP を入れる前の記録を取り込みます。
+
+| 取り込み元 | 反映先 | 内容 |
+|---|---|---|
+| `plan`(`plugins/Plan/database.db`) | 活動時間 | セッションの長さ − AFK 時間をプレイヤーごとに合計。`--before yyyy-MM-dd` でその日より前に終わったセッションだけ。 |
+| `vanilla`(`<ワールド>/players/stats/*.json`) | 掘った数(ブロック別と合計)・整地数・移動距離 | `minecraft:mined`、歩く・走る・しゃがむ・泳ぐ・飛ぶ・エリトラの距離(m、乗り物は除く)。 |
+
+取り込めないもの: Plan のキル・死亡、バニラのプレイ時間(放置を含むため)、置いた数・ピストン(バニラ統計にブロックを置いた数がない)。ゾーン・プロジェクトへは入りません(古いデータに座標がないため)。
+
+1. `/tsmp import plan` でプレビュー(項目・人数・増える量)を出します。この時点では何も変わりません。
+2. `/tsmp import confirm`(または [確認する] ボタン、120 秒以内)で、DB を `plugins/TSMP-Scoreboard/backups/` へ `VACUUM INTO` でバックアップしてから加算します。
+3. 足すのは不足分(元の値 − TSMP がすでに数えた値)だけなので、TSMP が記録済みの期間は二重になりません。同じ元は 1 回だけ取り込めます(`imports` テーブルに記録)。
+4. `/tsmp import status` で取り込み済みを確認、`/tsmp import undo plan|vanilla` でその取り込みが足した分だけ引きます。取り込み分は `imports` に別記録で、ブロックログ・巻き戻しとは別です。
 
 ### 巻き戻し
 

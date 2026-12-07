@@ -19,7 +19,7 @@ import java.util.logging.Logger;
 
 /** SQLite 保存。起動時の読み込み以外の I/O は専用の単一スレッドで直列に実行する(メインスレッドでは触らない)。 */
 final class Store {
-    static final int SCHEMA = 4;
+    static final int SCHEMA = 5;
 
     interface Job { void run(Connection c) throws SQLException; }
 
@@ -102,6 +102,11 @@ final class Store {
                 s.execute("ALTER TABLE boards ADD COLUMN interval INTEGER NOT NULL DEFAULT 0");
                 s.execute("ALTER TABLE boards ADD COLUMN scale REAL NOT NULL DEFAULT 1");
                 s.execute("ALTER TABLE boards ADD COLUMN bg INTEGER NOT NULL DEFAULT 110");
+            }
+            if (v < 5) {
+                // v0.8.0: 過去データの取り込み記録(取り込み元ごと・項目ごとの加算量。巻き戻しと二重取り込み防止に使う)。
+                s.execute("CREATE TABLE IF NOT EXISTS imports(src TEXT NOT NULL, uuid TEXT NOT NULL, kind TEXT NOT NULL, sub TEXT NOT NULL,"
+                        + " amount INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY(src, uuid, kind, sub)) WITHOUT ROWID");
             }
             s.execute("INSERT INTO meta(k,v) VALUES('schema','" + SCHEMA + "') ON CONFLICT(k) DO UPDATE SET v=excluded.v");
             c.commit();

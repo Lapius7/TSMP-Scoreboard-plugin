@@ -104,6 +104,7 @@ Upgrading from 0.1.0 is automatic. A project that was tied to an area keeps that
 | `/tsmp vars [player] [filter] [page]` (alias `placeholders`) | `tsmp.use`; other players: `tsmp.vars.others` (OP) | List the `%tsmp_…%` variables with description and current value, grouped (basic, per block, zones, projects, rank, totals, session). The filter is a group name, a partial name, a zone or project name, or a `*` pattern such as `block.*` (which also shows zero-valued blocks). Click a name to put it in the chat box; hover shows where it works. `vars <name>` shows one variable (description, top 3, PAPI form, command examples) |
 | `/tsmp vars export [player]` | `tsmp.export` (OP) | Write the variable list as CSV |
 | `/tsmp export [item\|all]` | `tsmp.export` (OP) | Write CSV files to `plugins/TSMP-Scoreboard/exports/` |
+| `/tsmp import <plan\|vanilla\|confirm\|cancel\|undo\|status>` | `tsmp.import` (OP) | Import past data (preview, backup, undo) |
 | `/tsmp reload` / `/tsmp status` | `tsmp.reload` (OP) | Reload config and lang; show internal status |
 
 `tsmp.admin` is a parent permission that includes all the OP-level nodes above. Tab completion only offers what the sender may use.
@@ -159,6 +160,22 @@ Separate items with a comma: `/tsmp board create hall level,mined,block.IRON_ORE
 | `mine` | break | blocks broken |
 
 The types are defined under `area-types` in `config.yml` (the key keeps its old name), so you can change or add your own.
+
+### Importing past data
+
+`/tsmp import plan|vanilla` (permission `tsmp.import`, OP) brings in records from before TSMP existed.
+
+| Source | Becomes | Notes |
+|---|---|---|
+| `plan` (`plugins/Plan/database.db`) | Active time | Session length minus AFK time, summed per player. `--before yyyy-MM-dd` keeps only sessions that ended earlier. |
+| `vanilla` (`<world>/players/stats/*.json`) | Mined (per block and total), leveling, moved | `minecraft:mined`; walk, sprint, crouch, swim, fly and elytra distance in metres (no vehicles). |
+
+Not importable: Plan kills and deaths, vanilla play time (it includes idle time), and vanilla placed/piston counts (the vanilla stats have no placed-block count). Nothing is imported into zones or projects, because the old data has no positions.
+
+1. `/tsmp import plan` prints a preview (kinds, players, amounts). Nothing changes yet.
+2. `/tsmp import confirm` (or the [Confirm] button, within 120 s) backs up the database to `plugins/TSMP-Scoreboard/backups/` with `VACUUM INTO` and then adds the amounts.
+3. Only the shortfall is added (source value minus what TSMP already counted), so periods TSMP already recorded are not counted twice. Each source can be imported once; it is recorded in the `imports` table.
+4. `/tsmp import status` lists what was imported, and `/tsmp import undo plan|vanilla` subtracts exactly what that import added. Imported amounts live in `imports`, separate from the block log and from rollback.
 
 ### Rollback
 

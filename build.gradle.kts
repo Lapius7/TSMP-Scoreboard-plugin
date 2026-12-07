@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "org.lapius7"
-version = "0.7.0"
+version = "0.8.0"
 
 repositories {
     mavenCentral()
@@ -15,6 +15,11 @@ repositories {
 dependencies {
     paperweight.paperDevBundle("26.3.build.262-stable")
     compileOnly("me.clip:placeholderapi:2.11.6")
+    testImplementation(platform("org.junit:junit-bom:5.11.4"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation("org.xerial:sqlite-jdbc:3.47.2.0")
+    testImplementation("com.google.code.gson:gson:2.11.0")
 }
 
 java {
@@ -30,3 +35,5 @@ tasks.processResources {
 tasks.jar {
     archiveFileName = "tsmp-scoreboard-${project.version}.jar"
 }
+
+tasks.test { useJUnitPlatform() }

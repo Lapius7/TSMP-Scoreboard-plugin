@@ -30,9 +30,9 @@ final class Commands implements CommandExecutor, TabCompleter {
     private Lang l() { return pl.lang(); }
 
     private static final List<String> SUBS = List.of("help", "me", "top", "block", "session", "sidebar", "hud", "zone", "project",
-            "log", "board", "wand", "export", "vars", "reload", "status");
+            "log", "board", "wand", "export", "import", "vars", "reload", "status");
 
-    private static final List<String> SUBS_ALL = List.of("menu", "help", "me", "top", "block", "session", "sidebar", "hud", "zone", "project", "log", "board", "wand", "export", "vars", "reload", "status", "admin");
+    private static final List<String> SUBS_ALL = List.of("menu", "help", "me", "top", "block", "session", "sidebar", "hud", "zone", "project", "log", "board", "wand", "export", "import", "vars", "reload", "status", "admin");
 
     private boolean can(CommandSender s, String perm) { return s.hasPermission(perm); }
 
@@ -68,6 +68,7 @@ final class Commands implements CommandExecutor, TabCompleter {
                 p.getInventory().addItem(pl.collector().wandItem());
                 l().send(s, "wand.given");
             }
+            case "import", "取り込み" -> { if (need(s, "tsmp.import")) pl.importer().run(s, r); }
             case "export" -> { if (need(s, "tsmp.export")) export(s, r); }
             case "vars", "placeholders" -> { if (need(s, "tsmp.use")) vars(s, r); }
             case "reload" -> {
@@ -1263,7 +1264,7 @@ final class Commands implements CommandExecutor, TabCompleter {
             for (String x : SUBS) {
                 String perm = switch (x) {
                     case "wand" -> "tsmp.area";
-                    case "export" -> "tsmp.export";
+                    case "export" -> "tsmp.export"; case "import" -> "tsmp.import";
                     case "reload", "status" -> "tsmp.reload";
                     case "log" -> "tsmp.log";
                     default -> "tsmp.use";
@@ -1276,6 +1277,13 @@ final class Commands implements CommandExecutor, TabCompleter {
         String cur = a[a.length - 1];
         int n = a.length - 1; // サブコマンドの後ろの何番目か(1始まり)
         switch (sub) {
+            case "import" -> {
+                if (!can(s, "tsmp.import")) return List.of();
+                if (n == 1) return f(List.of("plan", "vanilla", "confirm", "cancel", "undo", "status"), cur);
+                if (n == 2 && a[1].equalsIgnoreCase("undo")) return f(List.of("plan", "vanilla"), cur);
+                if (n == 2 && (a[1].equalsIgnoreCase("plan"))) return f(List.of("--before"), cur);
+                return List.of();
+            }
             case "help", "?" -> { return n == 1 && can(s, "tsmp.use") ? f(PAGES, cur) : List.of(); }
             case "me", "stats" -> { return n == 1 && can(s, "tsmp.use") ? f(pl.knownNames(), cur) : List.of(); }
             case "top" -> {

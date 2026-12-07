@@ -43,6 +43,7 @@ public final class TsmpPlugin extends JavaPlugin {
     private Boards boards;
     private final Ui ui = new Ui(this);
     private final Menu menu = new Menu(this);
+    private final ImportCmd importer = new ImportCmd(this);
     private Rollback rollback;
     private Object papi;
     private org.bukkit.scheduler.BukkitTask flushTask;
@@ -201,6 +202,7 @@ public final class TsmpPlugin extends JavaPlugin {
     Ui ui() { return ui; }
 
     Menu menu() { return menu; }
+    ImportCmd importer() { return importer; }
     Rollback rollback() { return rollback; }
     List<Area> areas() { return areas; }
     Collection<Project> projects() { return projects.values(); }
@@ -403,6 +405,15 @@ public final class TsmpPlugin extends JavaPlugin {
         for (var e : names.entrySet()) if (e.getValue().equalsIgnoreCase(name)) return e.getKey();
         return null;
     }
+
+    /** Plan など外部から知った名前を覚える(取り込み用)。 */
+    void rememberName(UUID u, String name) {
+        if (names.putIfAbsent(u, name) == null) store.savePlayer(u, name);
+    }
+
+    boolean knowsPlayer(UUID u) { return names.containsKey(u); }
+
+    void clearRankCache() { rankCache.clear(); }
 
     Collection<String> knownNames() { return names.values(); }
 
