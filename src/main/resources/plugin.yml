@@ -24,6 +24,9 @@ permissions:
   tsmp.export:
     description: CSV 出力
     default: op
+  tsmp.import:
+    description: 過去データ(Plan・バニラ統計)の取り込みと取り消し
+    default: op
   tsmp.vars.others:
     description: 他のプレイヤーの変数一覧(/tsmp vars <プレイヤー>)
     default: op
@@ -50,6 +53,7 @@ permissions:
       tsmp.area: true
       tsmp.project: true
       tsmp.export: true
+      tsmp.import: true
       tsmp.vars.others: true
       tsmp.reload: true
       tsmp.log: true

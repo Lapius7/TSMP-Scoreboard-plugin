@@ -1,5 +1,5 @@
 # メッセージは MiniMessage 形式。<prefix> は自動で使えます。変更後は /tsmp reload。
-lang-version: 6
+lang-version: 7
 prefix: "<gradient:#7dd3fc:#a78bfa>TSMP</gradient> <bar>»</bar> "
 
 no-permission: "<prefix><err>権限がありません。"
@@ -230,6 +230,30 @@ board:
   empty: "<dim>まだ記録がありません。"
   invalid: "<err>項目 <spec> が不正です。"
 
+import:
+  src-plan: "Plan(活動時間)"
+  src-vanilla: "バニラ統計(掘った数・移動距離)"
+  head: "<prefix><head>取り込みの内容 <dim>(<src>)"
+  from: " <dim>読み取り元: <src>"
+  row: " <hi><kind> <dim>— <players> 人 / 増える量 <ok>+<total>"
+  blocks: " <dim>ブロック別の掘った数: <n> 件"
+  unknown: " <warn>名前が分からない <n> 人は取り込みません。"
+  note: " <dim>TSMP がすでに数えた分は引いて、足りない分だけ足します(二重になりません)。"
+  empty: "<prefix><dim>取り込む分がありません。(すでに TSMP の値が元データ以上です)"
+  confirm: "<prefix><warn>この内容で取り込みます。<dim>DB は先にバックアップします。<hi>120 秒以内に確認してください。"
+  cancelled: "<prefix><dim>取り込みを中止しました。"
+  nothing: "<prefix><dim>確認待ちの取り込みはありません。"
+  busy: "<prefix><err>別の取り込み処理が実行中です。"
+  already: "<prefix><err><src> はすでに取り込み済みです。<dim>やり直すなら /tsmp import undo <src>"
+  bad-date: "<prefix><err>日付 <value> は読めません。<dim>例: 2026-12-01"
+  error: "<prefix><err>取り込みに失敗: <error>"
+  done: "<prefix><ok>取り込みました。<dim>(<src> / <rows> 件 / バックアップ <backup>)"
+  undo-usage: "<prefix><err>/tsmp import undo <plan|vanilla>"
+  undone: "<prefix><ok>取り込みを取り消しました。<dim>(<src> / <rows> 件)"
+  status-head: "<prefix><head>取り込み済み"
+  status-none: " <dim>まだありません。"
+  status-row: " <hi><src> <dim>— <rows> 件 / <when>"
+
 export:
   done: "<prefix><ok>CSV を出力しました。<dim><file> (<rows> 行)"
 
@@ -346,6 +370,7 @@ menu:
   title-zone: "ゾーン"
   title-board: "ボード"
   title-admin: "管理"
+  title-import: "過去データの取り込み"
   btn: "<acc>[<label>]"
   row: " <btn> <dim><desc>"
   group: " <hi><group>"
@@ -357,6 +382,7 @@ menu:
   foot-project: " <dim>範囲を決めずに開始はできません。サーバー全体を数えるときだけ <hi>create <名前> --all"
   foot-zone: " <dim>棒は /tsmp wand で受け取れます。"
   foot-board: " <dim>ボードは立っている位置に作ります。"
+  foot-import: " <dim>取り込む前に内容を確認でき、DB は自動でバックアップします。同じ元は 2 回取り込めません。取り消しは <hi>/tsmp import undo <元>"
   foot-admin: " <dim>権限のあるものだけ表示しています。"
   now: " <dim>いま表示中: <hi><spec>"
   now-none: " <dim>いまは表示していません"
@@ -387,6 +413,11 @@ menu:
     - "そのほか|消す|サイドバーを消す|{p}消す|run|tsmp.use"
     - "そのほか|編集|項目を複数にする・並べ替え・タイトル変更|{p}edit |suggest|tsmp.use"
     - "そのほか|全員に見せる|全員のサイドバーに同じ項目を出す|/tsmp sidebar all |suggest|tsmp.sidebar.all"
+  import:
+    - "取り込む|Plan|活動時間(セッションの長さ − AFK)。日付で区切るなら /tsmp import plan --before 2026-12-01|/tsmp import plan|run|tsmp.import"
+    - "取り込む|バニラ統計|掘った数(ブロック別)・整地数・移動距離|/tsmp import vanilla|run|tsmp.import"
+    - "そのほか|取り込み済み|取り込んだ元の一覧|/tsmp import status|run|tsmp.import"
+    - "そのほか|取り消す|取り込んだ分を引く|/tsmp import undo |suggest|tsmp.import"
   hud:
     - "切り替え|アクションバー|画面下に出す|/tsmp hud actionbar|run|tsmp.use"
     - "切り替え|ボスバー|画面上に出す|/tsmp hud bossbar|run|tsmp.use"
@@ -418,6 +449,7 @@ menu:
   admin:
     - "記録|変数一覧|PlaceholderAPI の変数|/tsmp vars|run|tsmp.use"
     - "記録|書き出し|CSV に出す|/tsmp export |suggest|tsmp.export"
+    - "記録|過去データの取り込み|Plan・バニラ統計から取り込む|/tsmp import|run|tsmp.import"
     - "ブロックログ|検索|誰がどこで何をしたか|/tsmp log lookup |suggest|tsmp.log"
     - "ブロックログ|巻き戻し|ブロックを元に戻す|/tsmp log rollback |suggest|tsmp.rollback"
     - "ブロックログ|統計|ログの件数など|/tsmp log stats|run|tsmp.log"
@@ -433,7 +465,7 @@ help:
     zone: ゾーン
     project: プロジェクト
     admin: 管理
-  order: "me,top,block,session,vars,sidebar,sidebar-edit,sidebar-all,sidebar-all-edit,hud,hud-edit,board,board-list,board-info,board-create,board-edit,board-clone,board-remove,board-refresh,zone,zone-list,zone-info,zone-create,zone-redefine,zone-type,zone-types,zone-stats,zone-top,zone-inside,zone-tp,zone-reset,zone-delete,project,project-list,project-create,project-start,project-end,project-info,project-top,project-report,project-reset,project-delete,project-area,project-area-add,project-area-link,project-area-remove,log,log-lookup,log-rollback,log-confirm,log-cancel,log-stats,wand,export,reload,status"
+  order: "me,top,block,session,vars,sidebar,sidebar-edit,sidebar-all,sidebar-all-edit,hud,hud-edit,board,board-list,board-info,board-create,board-edit,board-clone,board-remove,board-refresh,zone,zone-list,zone-info,zone-create,zone-redefine,zone-type,zone-types,zone-stats,zone-top,zone-inside,zone-tp,zone-reset,zone-delete,project,project-list,project-create,project-start,project-end,project-info,project-top,project-report,project-reset,project-delete,project-area,project-area-add,project-area-link,project-area-remove,log,log-lookup,log-rollback,log-confirm,log-cancel,log-stats,wand,export,import,reload,status"
 
 vars:
   title: "変数一覧 <name>"
@@ -818,6 +850,13 @@ cmd:
     p: tsmp.export
     e: "/tsmp export all"
     run: true
+  import:
+    u: "/tsmp import <plan|vanilla|confirm|cancel|undo|status>"
+    d: "過去データ(Plan・バニラ統計)を取り込む。先に内容を確認でき、DB は自動でバックアップ"
+    g: admin
+    p: tsmp.import
+    e: "/tsmp import plan"
+    run: false
   reload:
     u: "/tsmp reload"
     d: "設定と lang.yml を再読み込み"
