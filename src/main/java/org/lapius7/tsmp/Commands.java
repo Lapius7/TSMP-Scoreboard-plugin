@@ -1,5 +1,6 @@
 package org.lapius7.tsmp;
 
+import org.bukkit.Material;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -31,6 +32,8 @@ final class Commands implements CommandExecutor, TabCompleter {
     private static final List<String> SUBS = List.of("help", "me", "top", "block", "session", "sidebar", "hud", "zone", "project",
             "log", "board", "wand", "export", "vars", "reload", "status");
 
+    private static final List<String> SUBS_ALL = List.of("menu", "help", "me", "top", "block", "session", "sidebar", "hud", "zone", "project", "log", "board", "wand", "export", "vars", "reload", "status", "admin");
+
     private boolean can(CommandSender s, String perm) { return s.hasPermission(perm); }
 
     private boolean need(CommandSender s, String perm) {
@@ -41,11 +44,13 @@ final class Commands implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
-        if (a.length == 0) { pl.ui().help(s, new String[0]); return true; }
+        if (a.length == 0) { pl.menu().main(s); return true; }
         String sub = a[0].toLowerCase(Locale.ROOT);
         String[] r = Arrays.copyOfRange(a, 1, a.length);
         switch (sub) {
             case "help", "?" -> pl.ui().help(s, r);
+            case "menu", "メニュー" -> pl.menu().main(s);
+            case "admin", "管理" -> pl.menu().simple(s, "admin");
             case "ui-cancel" -> l().send(s, "ui.cancelled");
             case "me", "stats" -> { if (need(s, "tsmp.use")) me(s, r); }
             case "top" -> { if (need(s, "tsmp.use")) top(s, r); }
@@ -71,15 +76,19 @@ final class Commands implements CommandExecutor, TabCompleter {
                 l().send(s, "reloaded");
             }
             case "status" -> { if (need(s, "tsmp.reload")) status(s); }
-            default -> l().send(s, "unknown", Lang.p("sub", a[0]));
+            default -> pl.menu().unknown(s, a[0], SUBS_ALL);
         }
         return true;
     }
 
     // ---------- ランキング ----------
     private void top(CommandSender s, String[] a) {
-        if (a.length == 0) { usage(s, "top"); return; }
+        if (a.length == 0) { pl.menu().simple(s, "top"); return; }
         Spec sp = pl.resolve(a[0]);
+        if (sp == null) {
+            Material bm = Material.matchMaterial(a[0]);
+            if (bm != null && bm.isBlock()) sp = pl.resolve((a.length > 1 && Kind.of(a[1]) == Kind.PLACE ? "placed." : "block.") + bm.name());
+        }
         if (sp == null) { pl.badSpec(s, a[0]); return; }
         showTop(s, sp, a.length > 1 ? num(a[1], 1) : 1);
     }
@@ -126,9 +135,9 @@ final class Commands implements CommandExecutor, TabCompleter {
         else { l().send(s, "player-only"); return; }
         var cells = pl.counters().ofPlayer(u);
         l().send(s, "me.header", Lang.p("name", pl.nameOf(u)));
-        for (Kind k : new Kind[]{Kind.BREAK, Kind.PLACE, Kind.LEVEL, Kind.MOVE}) {
+        for (Kind k : new Kind[]{Kind.BREAK, Kind.PLACE, Kind.LEVEL, Kind.MOVE, Kind.TIME}) {
             long v = pl.counters().get(Metric.global(k), u);
-            if (v == 0 && k == Kind.MOVE) continue;
+            if (v == 0 && (k == Kind.MOVE || k == Kind.TIME)) continue;
             int r = pl.counters().rank(Metric.global(k), u);
             l().send(s, "me.line", Lang.p("label", pl.kindLabel(k)), Lang.p("value", pl.value(k, v)), Lang.p("rank", r == 0 ? "-" : r));
         }
@@ -178,11 +187,25 @@ final class Commands implements CommandExecutor, TabCompleter {
         return ps.items();
     }
 
+    /** 平易な言葉を内部の指定に直す(消す→off、今回→session)。 */
+    private static String[] sidebarWords(String[] a) {
+        String[] b = a.clone();
+        switch (b[0]) {
+            case "消す", "オフ", "非表示" -> b[0] = "off";
+            case "今回", "今回の作業" -> b[0] = "session";
+            case "表示", "オン" -> b[0] = "on";
+            default -> { }
+        }
+        return b;
+    }
+
     private void sidebar(CommandSender s, String[] a) {
         if (a.length > 0 && a[0].equalsIgnoreCase("all")) { sidebarAll(s, Arrays.copyOfRange(a, 1, a.length)); return; }
         if (!(s instanceof Player p)) { l().send(s, "player-only"); return; }
         if (!pl.cfg().sidebarEnabled) { l().send(s, "sidebar.disabled"); return; }
         if (a.length > 0 && a[0].equalsIgnoreCase("edit")) { sidebarEdit(p, Arrays.copyOfRange(a, 1, a.length)); return; }
+        if (a.length == 0) { pl.menu().sidebar(s, false); return; }
+        a = sidebarWords(a);
         UUID u = p.getUniqueId();
         var bc = pl.sidebar().broadcast();
         String cur = pl.pref(u, "sidebar");
@@ -232,7 +255,8 @@ final class Commands implements CommandExecutor, TabCompleter {
     private void sidebarAll(CommandSender s, String[] a) {
         if (!need(s, "tsmp.sidebar.all")) return;
         if (!pl.cfg().sidebarEnabled) { l().send(s, "sidebar.disabled"); return; }
-        if (a.length == 0) { usage(s, "sidebar-all"); return; }
+        if (a.length == 0) { pl.menu().sidebar(s, true); return; }
+        a = sidebarWords(a);
         if (a[0].equalsIgnoreCase("off") || a[0].equalsIgnoreCase("stop")) {
             if (pl.sidebar().broadcast() == null) { l().send(s, "sidebar.all-none"); return; }
             pl.sidebar().stopBroadcast();
@@ -299,6 +323,7 @@ final class Commands implements CommandExecutor, TabCompleter {
     private void hud(CommandSender s, String[] a) {
         if (!(s instanceof Player p)) { l().send(s, "player-only"); return; }
         UUID u = p.getUniqueId();
+        if (a.length == 0) { pl.menu().simple(s, "hud"); return; }
         if (a.length > 0 && a[0].equalsIgnoreCase("edit")) {
             String[] r = Arrays.copyOfRange(a, 1, a.length);
             if (r.length == 0) { usage(s, "hud-edit"); return; }
@@ -323,7 +348,8 @@ final class Commands implements CommandExecutor, TabCompleter {
     private String zsub = "info", psub = "info";
 
     private void area(CommandSender s, String[] a) {
-        String sub = a.length == 0 ? "list" : a[0].toLowerCase(Locale.ROOT);
+        if (a.length == 0) { pl.menu().simple(s, "zone"); return; }
+        String sub = a[0].toLowerCase(Locale.ROOT);
         zsub = sub.equals("progress") ? "info" : sub.equals("remove") ? "delete" : sub.equals("here") ? "inside" : sub;
         String[] r = a.length == 0 ? a : Arrays.copyOfRange(a, 1, a.length);
         switch (sub) {
@@ -538,7 +564,8 @@ final class Commands implements CommandExecutor, TabCompleter {
     }
 
     private void project(CommandSender s, String[] a) {
-        String sub = a.length == 0 ? "list" : a[0].toLowerCase(Locale.ROOT);
+        if (a.length == 0) { pl.menu().project(s); return; }
+        String sub = a[0].toLowerCase(Locale.ROOT);
         psub = sub.equals("members") ? "report" : sub.equals("stop") ? "end" : sub.equals("remove") ? "delete" : sub;
         String[] r = a.length == 0 ? a : Arrays.copyOfRange(a, 1, a.length);
         switch (sub) {
@@ -966,8 +993,9 @@ final class Commands implements CommandExecutor, TabCompleter {
     private String boardPos(Boards.Board b) { return b.world() + " " + (int) b.x() + "," + (int) b.y() + "," + (int) b.z(); }
 
     private void board(CommandSender s, String[] a) {
-        String sub = a.length == 0 ? "list" : a[0].toLowerCase(Locale.ROOT);
-        String[] r = a.length == 0 ? a : Arrays.copyOfRange(a, 1, a.length);
+        if (a.length == 0) { pl.menu().simple(s, "board"); return; }
+        String sub = a[0].toLowerCase(Locale.ROOT);
+        String[] r = Arrays.copyOfRange(a, 1, a.length);
         switch (sub) {
             case "list" -> {
                 if (!need(s, "tsmp.use")) return;

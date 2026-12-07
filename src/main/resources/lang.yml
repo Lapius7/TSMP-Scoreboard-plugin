@@ -1,5 +1,5 @@
 # メッセージは MiniMessage 形式。<prefix> は自動で使えます。変更後は /tsmp reload。
-lang-version: 5
+lang-version: 6
 prefix: "<gradient:#7dd3fc:#a78bfa>TSMP</gradient> <bar>»</bar> "
 
 no-permission: "<prefix><err>権限がありません。"
@@ -16,7 +16,8 @@ kind:
   break: 壊した数
   place: 置いた数
   level: 整地数
-  move: 移動したブロック
+  move: 移動距離
+  piston: ピストンの移動
   time: 活動時間
 label:
   global: "<kind>"
@@ -60,12 +61,13 @@ sidebar:
   title: "<head><label>"
   row: "<dim><rank>. <hi><name> <warn><value>"
   self: "<acc>あなた <warn><value> <dim>(<rank>位)"
+  self-zero: "<acc>あなた <dim>0 (これから記録)"
   self-none: "<acc>あなた <dim>記録なし"
   why-gone: "<warn>プロジェクトが見つかりません"
   why-not-started: "<warn>プロジェクト <name> は未開始です <dim>/tsmp project start <name> で始められます"
   why-ended: "<warn>プロジェクト <name> は終了しています <dim>数えていません"
   why-no-range: "<warn>プロジェクト <name> に範囲がありません <dim>/tsmp project area add か --all で指定"
-  why-move-off: "<warn>移動はピストンの移動だけを数え、いまは無効です <dim>config の count.piston を true に"
+  why-move-off: "<warn>ピストンの記録は無効です <dim>config の count.piston を true に"
   progress: "<hi><area> <ok><pct>% <dim>残り <remaining>"
   session-head: "<hi>壊 <break> / 置 <place> <dim>(<time>)"
   session-row: "<dim><block> <hi><break>/<place>"
@@ -333,6 +335,95 @@ ui:
   t-project-list: "プロジェクト一覧"
   w-sidebar: "サイドバー"
   w-sidebar-all: "全員向けサイドバー"
+
+menu:
+  title-main: "TSMP メニュー"
+  title-sidebar: "サイドバー"
+  title-all: "全員向けサイドバー"
+  title-hud: "HUD"
+  title-top: "ランキング"
+  title-project: "プロジェクト"
+  title-zone: "ゾーン"
+  title-board: "ボード"
+  title-admin: "管理"
+  btn: "<acc>[<label>]"
+  row: " <btn> <dim><desc>"
+  group: " <hi><group>"
+  foot-main: " <dim>クリックで開きます。コマンドを直接打つなら <hi>/tsmp help <dim>で一覧"
+  foot-sidebar: " <dim>例: <hi>/tsmp sidebar 活動時間 <dim>(項目を , でつなぐと複数表示: 活動時間,移動距離)"
+  foot-all: " <dim>記録はサーバー全体の累計です。開始時点から数え直しません。自分だけ隠すには /tsmp sidebar off"
+  foot-top: " <dim>ブロック名でも見られます。例: <hi>/tsmp top STONE"
+  foot-hud: " <dim>手持ちと残り量を画面に出します。"
+  foot-project: " <dim>範囲を決めずに開始はできません。サーバー全体を数えるときだけ <hi>create <名前> --all"
+  foot-zone: " <dim>棒は /tsmp wand で受け取れます。"
+  foot-board: " <dim>ボードは立っている位置に作ります。"
+  foot-admin: " <dim>権限のあるものだけ表示しています。"
+  now: " <dim>いま表示中: <hi><spec>"
+  now-none: " <dim>いまは表示していません"
+  p-none: " <dim>プロジェクトはまだありません。①から始めましょう。"
+  p-row: " <hi><name> <dim>(<state> / <scope>)"
+  unknown: "<prefix><err>「<sub>」というコマンドはありません。"
+  did-you-mean: " <dim>もしかして: <cands>"
+  open-menu: " <dim>メニューは <hi>/tsmp <dim>で開けます。"
+  list-sep: "<dim>, "
+  # 区切りは | 。 グループ|ボタン|説明|コマンド|run か suggest|権限
+  main:
+    - "見る|自分の記録|壊した数・置いた数・活動時間・移動距離|/tsmp me|run|tsmp.use"
+    - "見る|ランキング|項目ごとの順位|/tsmp top|run|tsmp.use"
+    - "見る|今回の作業|いまログインしてからの記録|/tsmp session|run|tsmp.use"
+    - "画面に出す|サイドバー|画面の右に記録を出す|/tsmp sidebar|run|tsmp.use"
+    - "画面に出す|HUD|手持ちと残り量を出す|/tsmp hud|run|tsmp.use"
+    - "画面に出す|ボード|地面に置く表示板|/tsmp board|run|tsmp.use"
+    - "範囲で数える|プロジェクト|期間と範囲を決めて数える|/tsmp project|run|tsmp.use"
+    - "範囲で数える|ゾーン|場所を決めて数える|/tsmp zone|run|tsmp.use"
+    - "管理|管理メニュー|ログ・書き出し・再読み込みなど|/tsmp admin|run|tsmp.log,tsmp.rollback,tsmp.export,tsmp.reload,tsmp.area"
+  sidebar:
+    - "項目を選ぶ|活動時間|オンラインで動いていた時間の累計(止まって2分を超えた分は除く)|{p}活動時間|run|tsmp.use"
+    - "項目を選ぶ|移動距離|歩く・走る・泳ぐ・飛ぶで動いた距離(乗り物・テレポートは除く)|{p}移動距離|run|tsmp.use"
+    - "項目を選ぶ|掘った数|壊したブロックの数|{p}掘った数|run|tsmp.use"
+    - "項目を選ぶ|置いた数|置いたブロックの数|{p}置いた数|run|tsmp.use"
+    - "項目を選ぶ|整地数|整地の対象を壊した数|{p}整地数|run|tsmp.use"
+    - "項目を選ぶ|今回の作業|いまログインしてからの記録(自分だけ)|{p}今回|run|tsmp.use"
+    - "そのほか|消す|サイドバーを消す|{p}消す|run|tsmp.use"
+    - "そのほか|編集|項目を複数にする・並べ替え・タイトル変更|{p}edit |suggest|tsmp.use"
+    - "そのほか|全員に見せる|全員のサイドバーに同じ項目を出す|/tsmp sidebar all |suggest|tsmp.sidebar.all"
+  hud:
+    - "切り替え|アクションバー|画面下に出す|/tsmp hud actionbar|run|tsmp.use"
+    - "切り替え|ボスバー|画面上に出す|/tsmp hud bossbar|run|tsmp.use"
+    - "切り替え|消す|HUD を消す|/tsmp hud off|run|tsmp.use"
+    - "そのほか|編集|項目の追加・並べ替え|/tsmp hud edit |suggest|tsmp.use"
+  top:
+    - "項目を選ぶ|活動時間|動いていた時間の順位|/tsmp top 活動時間|run|tsmp.use"
+    - "項目を選ぶ|移動距離|動いた距離の順位|/tsmp top 移動距離|run|tsmp.use"
+    - "項目を選ぶ|掘った数|壊した数の順位|/tsmp top 掘った数|run|tsmp.use"
+    - "項目を選ぶ|置いた数|置いた数の順位|/tsmp top 置いた数|run|tsmp.use"
+    - "項目を選ぶ|整地数|整地の順位|/tsmp top 整地数|run|tsmp.use"
+  project:
+    - "手順|① 作る|名前だけ決めて作る。まだ数えない|/tsmp project create |suggest|tsmp.project"
+    - "手順|② 範囲を決める|棒で 2 点選んで範囲を足す(/tsmp wand)|/tsmp project area |suggest|tsmp.project"
+    - "手順|③ 開始|開始してから数え始める|/tsmp project start |suggest|tsmp.project"
+    - "手順|④ 途中経過|プロジェクトのランキング|/tsmp project top |suggest|tsmp.use"
+    - "手順|⑤ 終了|数えるのをやめる(記録は残る)|/tsmp project end |suggest|tsmp.project"
+    - "そのほか|一覧|プロジェクトの一覧|/tsmp project list|run|tsmp.use"
+    - "そのほか|詳細・レポート|/tsmp project info <名前> / report <名前>|/tsmp project info |suggest|tsmp.use"
+  zone:
+    - "手順|① 作る|いまの棒の範囲でゾーンを作る|/tsmp zone create |suggest|tsmp.area"
+    - "手順|② 見る|ゾーンの記録・ランキング|/tsmp zone list|run|tsmp.use"
+    - "そのほか|いまいる場所|立っているゾーン|/tsmp zone inside|run|tsmp.use"
+    - "そのほか|棒を受け取る|2 点を選ぶ道具|/tsmp wand|run|tsmp.area"
+  board:
+    - "手順|① 作る|立っている位置にボードを作る|/tsmp board create |suggest|tsmp.board"
+    - "手順|② 見る|ボードの一覧|/tsmp board list|run|tsmp.use"
+    - "そのほか|編集|項目・行数の変更|/tsmp board edit |suggest|tsmp.board"
+  admin:
+    - "記録|変数一覧|PlaceholderAPI の変数|/tsmp vars|run|tsmp.use"
+    - "記録|書き出し|CSV に出す|/tsmp export |suggest|tsmp.export"
+    - "ブロックログ|検索|誰がどこで何をしたか|/tsmp log lookup |suggest|tsmp.log"
+    - "ブロックログ|巻き戻し|ブロックを元に戻す|/tsmp log rollback |suggest|tsmp.rollback"
+    - "ブロックログ|統計|ログの件数など|/tsmp log stats|run|tsmp.log"
+    - "サーバー|再読み込み|config と lang を読み直す|/tsmp reload|run|tsmp.reload"
+    - "サーバー|状態|プラグインの状態|/tsmp status|run|tsmp.reload"
+    - "サーバー|棒|範囲を選ぶ棒|/tsmp wand|run|tsmp.area"
 
 help:
   groups: check,display,zone,project,admin

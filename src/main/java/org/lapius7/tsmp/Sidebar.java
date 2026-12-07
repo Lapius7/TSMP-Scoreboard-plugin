@@ -262,10 +262,10 @@ final class Sidebar implements Listener {
             if (prj.created()) return l.get("sidebar.why-not-started", Lang.p("name", prj.name));
             if (!prj.active()) return l.get("sidebar.why-ended", Lang.p("name", prj.name));
             if (!prj.counting()) return l.get("sidebar.why-no-range", Lang.p("name", prj.name));
-        } else if (m.scope() == 'G' && m.kind() == Kind.MOVE && !pl.cfg().piston) {
+        } else if (m.scope() == 'G' && m.kind() == Kind.PISTON && !pl.cfg().piston) {
             return l.get("sidebar.why-move-off");
         }
-        return l.get("sidebar.self-none");
+        return l.get("sidebar.self-zero", Lang.p("label", pl.kindLabel(m.kind())));
     }
 
     private void render(Player p, Component title, List<Component> lines) {

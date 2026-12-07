@@ -55,7 +55,7 @@ TSMP-Scoreboard は、プレイヤーが置いた・壊した・整地したブ�
 
 Paper 26.3 と Java 25 が必要です。PlaceholderAPI は任意で、プレースホルダーを使うときだけ要ります。
 
-1. [Releases](https://github.com/Lapius7/TSMP-Scoreboard-plugin/releases) から `tsmp-scoreboard-0.5.0.jar` を取り、`plugins/` に入れます。
+1. [Releases](https://github.com/Lapius7/TSMP-Scoreboard-plugin/releases) から `tsmp-scoreboard-0.7.0.jar` を取り、`plugins/` に入れます。
 2. サーバーを再起動します。`plugins/TSMP-Scoreboard/` に `config.yml`・`lang.yml`・`tsmp.db` ができます。
 3. プロジェクトを作ります: `/tsmp project create <名前>`
 4. 範囲を足します。`/tsmp wand` で棒を受け取り、左クリックで 1 点目、右クリックで反対側の角を選んで `/tsmp project area <名前> add` を実行します。座標でも指定できます: `/tsmp project area <名前> add <ワールド|all> x1 y1 z1 x2 y2 z2`
@@ -107,6 +107,21 @@ Paper 26.3 と Java 25 が必要です。PlaceholderAPI は任意で、プレー
 | `/tsmp reload` / `/tsmp status` | `tsmp.reload`(OP) | 設定と lang の再読み込み、内部状態の表示 |
 
 `tsmp.admin` は、上の OP 権限をすべて含む親ノードです。タブ補完には、実行者が使えるものだけが出ます。
+
+### メニューと平易な名前
+
+引数なしの `/tsmp` は、すべての機能へ届くクリック式のメニューを開きます(管理項目は権限のある人にだけ見えます)。`/tsmp sidebar`・`top`・`hud`・`zone`・`board`・`project` も、引数なしならエラーではなく専用のメニューか手順の案内を出します。`/tsmp admin` は管理ツールの一覧です。未知のサブコマンドには一番近いものを提案します。0.6.x までのコマンド名はすべてそのまま使えます。
+
+項目は従来の語に加えて平易な名前でも指定できます。`掘った数`/`mined`、`置いた数`/`placed`、`整地数`/`level`、`移動距離`/`move`、`活動時間`/`time`、`ピストン`/`piston`。`sidebar 消す`・`今回` は `off`・`session` と同じです。`top <ブロック>`(例 `top STONE`)で1種類のブロックのランキングを見られます。
+
+### 記録の仕様
+
+全体の記録(`mined`・`placed`・`level`・`move`・`time`・`piston`)は 0.7.0 の起動時から積み上がり、サイドバーを出しても作り直されません。プロジェクトとゾーンはそれぞれの開始から記録します。
+
+- **`time`(活動時間)**: オンラインで活動している間、1秒ごとに1秒を加えます。活動とは、`project.idle-seconds`(既定 120 秒)以内のブロックの設置・破壊、ブロックをまたぐ移動、チャットです。立ち止まったままの放置では増えません。いるゾーンと実行中のプロジェクトにも加わります。
+- **`move`(移動距離)**: 歩く・走る・泳ぐ・飛ぶで動いたブロック数です(1回の移動の水平・垂直距離の合計)。乗り物、テレポート、ワールド移動、クリエイティブ(`count.creative` が無効のとき)、1回で 10 ブロックを超える移動は数えません。端数は持ち越すので、ゆっくり歩いても取りこぼしません。
+- **`piston`**: ピストンが動かしたブロック数で、独立した項目です(`count.piston` が必要)。以前は `move` でした。
+- 値がまだ無い項目は `あなた 0 (これから記録)` と出し、「記録なし」は本当に対象が無いとき(プロジェクトが未開始・終了済み・範囲なし・削除済み)だけです。
 
 ### プロジェクトと範囲
 

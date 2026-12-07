@@ -42,9 +42,11 @@ public final class TsmpPlugin extends JavaPlugin {
     private Hud hud;
     private Boards boards;
     private final Ui ui = new Ui(this);
+    private final Menu menu = new Menu(this);
     private Rollback rollback;
     private Object papi;
     private org.bukkit.scheduler.BukkitTask flushTask;
+    private org.bukkit.scheduler.BukkitTask presenceTask;
 
     @Override
     public void onEnable() {
@@ -76,6 +78,7 @@ public final class TsmpPlugin extends JavaPlugin {
 
         collector = new Collector(this);
         collector.startPreview();
+        startPresence();
         getServer().getPluginManager().registerEvents(collector, this);
         var cmd = new Commands(this);
         var pc = getCommand("tsmp");
@@ -109,13 +112,14 @@ public final class TsmpPlugin extends JavaPlugin {
                 getLogger().warning("PlaceholderAPI hook failed: " + t);
             }
         }
-        for (Player p : Bukkit.getOnlinePlayers()) playerSeen(p);
+        for (Player p : Bukkit.getOnlinePlayers()) { playerSeen(p); collector.markActive(p.getUniqueId()); }
         getLogger().info("Loaded " + areas.size() + " areas, " + projects.size() + " projects.");
     }
 
     @Override
     public void onDisable() {
         if (flushTask != null) flushTask.cancel();
+        if (presenceTask != null) presenceTask.cancel();
         if (sidebar != null) sidebar.stop();
         if (hud != null) hud.stop();
         if (boards != null) boards.stop();
@@ -124,6 +128,42 @@ public final class TsmpPlugin extends JavaPlugin {
             store.flush(counters.drainDirty());
             if (blockLog != null) blockLog.flush();
             store.close();
+        }
+    }
+
+    /** 活動時間: オンラインで、直近 idle-seconds 以内に動いた・操作したプレイヤーに 1 秒ごとに加算する。 */
+    private void startPresence() {
+        if (presenceTask != null) presenceTask.cancel();
+        presenceTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            long now = System.currentTimeMillis();
+            long idle = cfg.projectIdleMs;
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                UUID u = p.getUniqueId();
+                if (now - collector.lastActive(u) > idle) continue;
+                org.bukkit.Location l = p.getLocation();
+                if (!collector.eligible(p, l.getWorld())) continue;
+                applyTime(u, l.getWorld().getName(), l.getBlockX(), l.getBlockY(), l.getBlockZ(), 1000);
+            }
+        }, 20L, 20L);
+    }
+
+    /** 活動時間(ms)を全体・いる場所のエリア・進行中プロジェクトへ加算する。 */
+    void applyTime(UUID u, String world, int x, int y, int z, long ms) {
+        Cfg cf = cfg;
+        counters.add(Metric.global(Kind.TIME), u, ms);
+        Area[] as = areaIdx.at(world, x, y, z);
+        for (Area a : as) {
+            AreaType t = cf.type(a.type());
+            if (t.counts(Kind.PLACE) || t.counts(Kind.BREAK) || t.counts(Kind.MOVE)) counters.add(new Metric('A', a.id(), Kind.TIME, Metric.ALL), u, ms);
+        }
+        for (Project p : active) {
+            boolean hit = p.all;
+            if (!hit) for (Area a : as) {
+                if (!p.has(a.id())) continue;
+                AreaType t = cf.type(a.type());
+                if (t.counts(Kind.PLACE) || t.counts(Kind.BREAK) || t.counts(Kind.MOVE)) { hit = true; break; }
+            }
+            if (hit) counters.add(new Metric('P', p.id, Kind.TIME, Metric.ALL), u, ms);
         }
     }
 
@@ -159,6 +199,8 @@ public final class TsmpPlugin extends JavaPlugin {
     Hud hud() { return hud; }
     Boards boards() { return boards; }
     Ui ui() { return ui; }
+
+    Menu menu() { return menu; }
     Rollback rollback() { return rollback; }
     List<Area> areas() { return areas; }
     Collection<Project> projects() { return projects.values(); }
@@ -282,16 +324,13 @@ public final class TsmpPlugin extends JavaPlugin {
     void apply(UUID u, Kind kind, String block, String world, int x, int y, int z, long d) {
         Cfg cf = cfg;
         boolean lvl = kind == Kind.BREAK && block != null && cf.level.contains(block);
-        boolean timed = d > 0 && (kind == Kind.BREAK || kind == Kind.PLACE);
-        long now = timed ? System.currentTimeMillis() : 0;
         counters.add(Metric.global(kind), u, d);
-        if (timed) counters.touch(Metric.global(Kind.TIME), u, now, cf.projectIdleMs); // 全体の活動時間(0.6.1 から)
         if (block != null && (kind == Kind.BREAK || kind == Kind.PLACE)) counters.add(new Metric('G', 0, kind, block), u, d);
         if (lvl) counters.add(Metric.global(Kind.LEVEL), u, d);
         Area[] as = areaIdx.at(world, x, y, z);
         for (Area a : as) {
             AreaType t = cf.type(a.type());
-            addScoped('A', a.id(), t.counts(kind), t.counts(Kind.LEVEL), kind, lvl, block, u, d, timed, now, cf);
+            addScoped('A', a.id(), t.counts(kind), t.counts(Kind.LEVEL), kind, lvl, block, u, d);
         }
         // プロジェクトは、当たった範囲が複数あっても 1 回だけ加算する(二重に数えない)。
         for (Project p : active) {
@@ -305,15 +344,14 @@ public final class TsmpPlugin extends JavaPlugin {
                     lv |= t.counts(Kind.LEVEL);
                 }
             }
-            if (hit) addScoped('P', p.id, main, lv, kind, lvl, block, u, d, timed, now, cf);
+            if (hit) addScoped('P', p.id, main, lv, kind, lvl, block, u, d);
         }
     }
 
-    private void addScoped(char scope, int id, boolean main, boolean lvlOk, Kind kind, boolean lvl, String block, UUID u, long d, boolean timed, long now, Cfg cf) {
+    private void addScoped(char scope, int id, boolean main, boolean lvlOk, Kind kind, boolean lvl, String block, UUID u, long d) {
         if (main) counters.add(new Metric(scope, id, kind, Metric.ALL), u, d);
         if (main && block != null && (kind == Kind.BREAK || kind == Kind.PLACE)) counters.add(new Metric(scope, id, kind, block), u, d); // ブロック別(0.4.0 から)
         if (lvl && lvlOk) counters.add(new Metric(scope, id, Kind.LEVEL, Metric.ALL), u, d);
-        if (timed && main) counters.touch(new Metric(scope, id, Kind.TIME, Metric.ALL), u, now, cf.projectIdleMs);
     }
 
     /** /fill のような範囲の変更。エリアとの重なりの体積だけ加算する(概算)。 */
@@ -407,7 +445,11 @@ public final class TsmpPlugin extends JavaPlugin {
         return lang.str("fmt.s", "s", s);
     }
 
-    String value(Kind k, long v) { return k == Kind.TIME ? dur(v) : String.format(Locale.ROOT, "%,d", v); }
+    String value(Kind k, long v) {
+        if (k == Kind.TIME) return dur(v);
+        if (k == Kind.MOVE) return v >= 10_000 ? String.format(Locale.ROOT, "%,.1f km", v / 1000.0) : String.format(Locale.ROOT, "%,d m", v);
+        return String.format(Locale.ROOT, "%,d", v);
+    }
 
     String when(long ts) {
         return java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm:ss")

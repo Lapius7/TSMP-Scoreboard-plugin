@@ -36,7 +36,7 @@ TSMP-Scoreboard counts the blocks players place, break and level, per player, pe
 - **Rankings**: totals for placed, mined and levelled blocks, and per block type (`/tsmp top`, `/tsmp block`).
 - **Zones**: named box-shaped regions made with a wand (a stick) or coordinates. Each zone counts placed, broken and levelled blocks. A zone has a type (all, build, level, mine) that decides which actions count.
 - **Progress**: the sidebar and HUD show a zone's progress in % and the blocks left. A sidebar item follows its own kind: `project.<name>.break` counts broken blocks against the range volume.
-- **Projects**: timed periods (start, end, reset) that own their ranges. Add one or more boxes to a project with `/tsmp project area` (they are managed together as numbered ranges, not as separate named areas), and only blocks inside those ranges count (a block inside several ranges still counts once). Each player's contribution is kept as blocks placed, blocks broken and active time. A project with no range counts nothing, so a forgotten setup never counts the whole server by accident; whole-server counting needs `--all`. The plain `time` item is now recorded for the whole server too (it used to stay empty), and a sidebar item with no record says why (project not started, ended, no range, or `count.piston` off for `move`) instead of just "no record".
+- **Projects**: timed periods (start, end, reset) that own their ranges. Add one or more boxes to a project with `/tsmp project area` (they are managed together as numbered ranges, not as separate named areas), and only blocks inside those ranges count (a block inside several ranges still counts once). Each player's contribution is kept as blocks placed, blocks broken and active time. A project with no range counts nothing, so a forgotten setup never counts the whole server by accident; whole-server counting needs `--all`.
 - **Undo log**: who changed which block, when and where, recorded to SQLite asynchronously. Search by zone, player and time, then roll back with confirmation (admins only, with a per-run limit).
 - **Broadcast sidebar**: an admin can put one ranking on everyone's sidebar, including players who join later (`/tsmp sidebar all`). Personal settings are never overwritten, and they come back when the broadcast ends.
 - **Personal views**: a session summary by block type, a private sidebar, and a boss bar or action bar that shows the block in your hand and how much is left in the zone. Each is a per-player toggle.
@@ -55,7 +55,7 @@ TSMP-Scoreboard counts the blocks players place, break and level, per player, pe
 
 You need Paper 26.3 and Java 25. PlaceholderAPI is optional and only needed for the placeholders.
 
-1. Download `tsmp-scoreboard-0.5.0.jar` from the [Releases](https://github.com/Lapius7/TSMP-Scoreboard-plugin/releases) page and put it in `plugins/`.
+1. Download `tsmp-scoreboard-0.7.0.jar` from the [Releases](https://github.com/Lapius7/TSMP-Scoreboard-plugin/releases) page and put it in `plugins/`.
 2. Restart the server. `config.yml`, `lang.yml` and `tsmp.db` are created in `plugins/TSMP-Scoreboard/`.
 3. Create a project: `/tsmp project create <name>`.
 4. Give it a range: select two corners with `/tsmp wand` (left-click one corner, right-click the opposite one) (the selection is outlined with particles that only you can see) and run `/tsmp project area <name> add`, or pass coordinates: `/tsmp project area <name> add <world|all> x1 y1 z1 x2 y2 z2`.
@@ -107,6 +107,21 @@ Upgrading from 0.1.0 is automatic. A project that was tied to an area keeps that
 | `/tsmp reload` / `/tsmp status` | `tsmp.reload` (OP) | Reload config and lang; show internal status |
 
 `tsmp.admin` is a parent permission that includes all the OP-level nodes above. Tab completion only offers what the sender may use.
+
+### Menu and plain names
+
+`/tsmp` with no arguments opens a clickable menu that reaches every feature (admin entries only if you may use them). `/tsmp sidebar`, `top`, `hud`, `zone`, `board` and `project` with no arguments open their own menu or step-by-step guide instead of an error; `/tsmp admin` lists the admin tools. An unknown subcommand suggests the closest one. Every command name from 0.6.x still works.
+
+Items accept plain names as well as the old words: `掘った数`/`mined`, `置いた数`/`placed`, `整地数`/`level`, `移動距離`/`move`, `活動時間`/`time`, `ピストン`/`piston`; `sidebar 消す`/`今回` equal `off`/`session`. `top <block>` (for example `top STONE`) ranks one block type.
+
+### What is recorded
+
+Global records (`mined`, `placed`, `level`, `move`, `time`, `piston`) accumulate from the moment 0.7.0 starts and are not restarted when a sidebar is shown. Projects and zones record from their own start.
+
+- **`time` (active time)**: one second is added for each second a player is online and active. Active means a block placed or broken, a block-to-block move, or a chat message within `project.idle-seconds` (default 120); standing still or AFK stops it. It is also added to the zones and running projects the player is in.
+- **`move` (distance)**: blocks walked, run, swum or flown, summed by the horizontal and vertical distance of each move. Vehicles (boats, minecarts, horses), teleports, world changes, creative mode (unless `count.creative`) and jumps over 10 blocks per event are not counted. Fractions are carried over, so slow walking is not lost.
+- **`piston`**: blocks moved by pistons, kept as its own item (needs `count.piston`). It used to be called `move`.
+- A sidebar item with no value yet shows `You 0 (starts now)`; "no record" appears only when there really is no target (project not started, ended, no range, deleted).
 
 ### Projects and ranges
 

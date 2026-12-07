@@ -73,13 +73,49 @@ final class Collector implements Listener {
     }
 
     // ---- 資格判定 ----
-    private boolean eligible(Player p, World w) {
+    boolean eligible(Player p, World w) {
         Cfg c = pl.cfg();
         if (c.ignoreWorlds.contains(w.getName())) return false;
         GameMode g = p.getGameMode();
         if (g == GameMode.SPECTATOR) return false;
         return g != GameMode.CREATIVE || c.creative;
     }
+
+    // ---- 移動距離・操作の気配(活動時間の判定用) ----
+    private final Map<UUID, Double> moveFrac = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastActive = new ConcurrentHashMap<>();
+
+    /** 最後に動いた・操作した時刻(ms)。 */
+    long lastActive(UUID u) { return lastActive.getOrDefault(u, 0L); }
+
+    void markActive(UUID u) { lastActive.put(u, System.currentTimeMillis()); }
+
+    /** 歩行・走行・水泳・飛行・エリトラの距離(ブロック)を数える。乗り物の上とテレポートは数えない。 */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onMove(org.bukkit.event.player.PlayerMoveEvent e) {
+        Location a = e.getFrom(), b = e.getTo();
+        if (b == null) return;
+        Player p = e.getPlayer();
+        if (a.getBlockX() == b.getBlockX() && a.getBlockY() == b.getBlockY() && a.getBlockZ() == b.getBlockZ()) {
+            if (a.getYaw() != b.getYaw() || a.getPitch() != b.getPitch()) markActive(p.getUniqueId());
+            return;
+        }
+        markActive(p.getUniqueId());
+        if (!a.getWorld().equals(b.getWorld()) || p.isInsideVehicle()) return;
+        World w = b.getWorld();
+        if (!eligible(p, w)) return;
+        double d = a.distance(b);
+        if (d > 10) return; // 1 回の移動としては大きすぎる(瞬間移動の類)
+        UUID u = p.getUniqueId();
+        double t = moveFrac.merge(u, d, Double::sum);
+        long whole = (long) t;
+        if (whole <= 0) return;
+        moveFrac.put(u, t - whole);
+        pl.apply(u, Kind.MOVE, null, w.getName(), b.getBlockX(), b.getBlockY(), b.getBlockZ(), whole);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onChatActive(io.papermc.paper.event.player.AsyncChatEvent e) { markActive(e.getPlayer().getUniqueId()); }
 
     Session session(UUID u) { return sessions.computeIfAbsent(u, k -> new Session()); }
 
@@ -138,6 +174,7 @@ final class Collector implements Listener {
     public void onPlace(BlockPlaceEvent e) {
         if (!e.canBuild()) return;
         Player p = e.getPlayer();
+        markActive(p.getUniqueId());
         Block b = e.getBlockPlaced();
         World w = b.getWorld();
         Cfg c = pl.cfg();
@@ -153,6 +190,7 @@ final class Collector implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
         Player p = e.getPlayer();
+        markActive(p.getUniqueId());
         Block b = e.getBlock();
         World w = b.getWorld();
         Cfg c = pl.cfg();
@@ -227,7 +265,7 @@ final class Collector implements Listener {
             double d = p.getLocation().distanceSquared(loc);
             if (d <= best) { best = d; who = p; }
         }
-        if (who != null) count(who.getUniqueId(), Kind.MOVE, null, w.getName(), pb.getX(), pb.getY(), pb.getZ(), n);
+        if (who != null) count(who.getUniqueId(), Kind.PISTON, null, w.getName(), pb.getX(), pb.getY(), pb.getZ(), n);
     }
 
     // ---- コマンド(/fill, /setblock) ----
@@ -386,6 +424,7 @@ final class Collector implements Listener {
     public void onJoin(PlayerJoinEvent e) {
         pl.playerSeen(e.getPlayer());
         sessions.put(e.getPlayer().getUniqueId(), new Session());
+        markActive(e.getPlayer().getUniqueId());
     }
 
     @EventHandler
@@ -394,5 +433,7 @@ final class Collector implements Listener {
         states.remove(u);
         sels.remove(u);
         sessions.remove(u);
+        moveFrac.remove(u);
+        lastActive.remove(u);
     }
 }
