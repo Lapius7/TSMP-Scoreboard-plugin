@@ -1550,7 +1550,7 @@ final class Commands implements CommandExecutor, TabCompleter, org.bukkit.event.
 
     private List<String> tabEdit(Edit.Target t, String[] a, int from, int n, String cur) {
         // a[from-1] までが「edit」。n は全体の位置
-        int k = a.length - from; // 操作名から数えた位置(0=操作名)
+        int k = a.length - from - 1; // 操作名から数えた位置(0=操作名)
         if (k == 0) return f(new ArrayList<>(t.ops), cur);
         String op = a[from].toLowerCase(Locale.ROOT);
         switch (op) {
@@ -1589,7 +1589,7 @@ final class Commands implements CommandExecutor, TabCompleter, org.bukkit.event.
                 if (n == 2) return f(boards, cur);
                 if (n == 3) { return f(new ArrayList<>(Edit.Target.BOARD.ops), cur); }
                 if (a[2].equalsIgnoreCase("here")) return List.of();
-                return tabEdit(Edit.Target.BOARD, a, 2, n, cur);
+                return tabEdit(Edit.Target.BOARD, a, 3, n, cur);
             }
             case "clone" -> { return n == 2 ? f(boards, cur) : n == 3 ? f(List.of("<新しい名前>"), cur) : List.of(); }
             case "remove", "delete", "move" -> { return n == 2 ? f(boards, cur) : List.of(); }
