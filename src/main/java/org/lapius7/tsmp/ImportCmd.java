@@ -138,7 +138,7 @@ final class ImportCmd {
             // バックアップ → 取り込み記録の書き込みを、DB スレッドで順に実行。成功したときだけメモリへ足す
             pl.store().call(c -> {
                 try { Files.createDirectories(bak.getParent()); } catch (java.io.IOException e) { throw new java.sql.SQLException(e); }
-                try (var st = c.createStatement()) { st.execute("VACUUM INTO '" + bak.toString().replace("'", "''") + "'"); }
+                Importer.backup(c, bak);
                 c.setAutoCommit(false);
                 try (var ps = c.prepareStatement("INSERT INTO imports(src,uuid,kind,sub,amount,ts) VALUES(?,?,?,?,?,?)")) {
                     for (Importer.Item i : d) {

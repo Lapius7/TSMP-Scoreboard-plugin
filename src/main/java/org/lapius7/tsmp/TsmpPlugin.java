@@ -564,7 +564,8 @@ public final class TsmpPlugin extends JavaPlugin {
         String[] t = text.trim().split("\\.", -1);
         String head = t[0].toLowerCase(Locale.ROOT);
         if (t.length == 1) {
-            Kind k = Kind.of(head);
+            boolean active = head.equals("playtime:active") || head.equals("playtime_active"); // 活動時間の別名
+            Kind k = active ? Kind.TIME : Kind.of(head);
             if (k == null) return playtime(head);
             return new Spec(Metric.global(k), lang.str("label.global", "kind", kindLabel(k)), k.key);
         }
@@ -610,13 +611,12 @@ public final class TsmpPlugin extends JavaPlugin {
         }
     }
 
-    /** playtime:today / playtime:active / playtime:session。PlaceholderAPI 用に playtime_today の形も受ける。 */
+    /** playtime:today / playtime:session。PlaceholderAPI 用に playtime_today の形も受ける。 */
     private Spec playtime(String head) {
         if (!head.startsWith("playtime:") && !head.startsWith("playtime_")) return null;
         return switch (head.substring(9)) {
             case "today" -> new Spec(new Metric('G', 0, Kind.PLAYTIME, Metric.DAY + today), lang.plain("label.playtime-today"), "playtime:today");
             case "session" -> new Spec(new Metric('G', 0, Kind.PLAYTIME, Metric.SESSION), lang.plain("label.playtime-session"), "playtime:session");
-            case "active" -> resolve(Kind.TIME.key);
             default -> null;
         };
     }
