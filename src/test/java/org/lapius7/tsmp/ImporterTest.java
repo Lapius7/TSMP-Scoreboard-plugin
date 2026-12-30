@@ -74,4 +74,10 @@ class ImporterTest {
         assertEquals(1, s.size());
         assertEquals(10, s.get(0).total());
     }
+
+    @Test void backupCopiesDatabase(@TempDir Path d) throws Exception {
+        Path to = d.resolve("it's a copy.db");
+        try (var c = DriverManager.getConnection("jdbc:sqlite:" + plan(d))) { Importer.backup(c, to); }
+        assertEquals(110_000, Importer.readPlan(to, 0).items().get(0).amount());
+    }
 }

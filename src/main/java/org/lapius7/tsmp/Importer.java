@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -37,6 +38,14 @@ final class Importer {
     /** 取り込み元データの 1 プレイヤー分。name は分かるときだけ。 */
     record Source(List<Item> items, Map<UUID, String> names, int skipped) { }
 
+    /** 開いている DB の写しを file に作る。 */
+    static void backup(Connection c, Path file) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("VACUUM INTO ?")) {
+            ps.setString(1, file.toString());
+            ps.execute();
+        }
+    }
+
     /** Plan: セッションごとの (終了 − 開始 − AFK) を活動時間(ms)として合計する。before > 0 なら、それより前に終わったセッションだけ。 */
     static Source readPlan(Path db, long before) throws SQLException {
         if (!Files.isRegularFile(db)) throw new SQLException("Plan database not found: " + db);
@@ -51,13 +60,15 @@ final class Importer {
                     try { names.put(UUID.fromString(r.getString(1)), r.getString(2)); } catch (IllegalArgumentException ignored) { }
                 }
             }
-            String where = before > 0 ? " AND s.session_end <= " + before : "";
-            try (ResultSet r = st.executeQuery("SELECT u.uuid, s.session_start, s.session_end, s.afk_time FROM plan_sessions s"
-                    + " JOIN plan_users u ON u.id=s.user_id WHERE s.session_end > s.session_start" + where)) {
-                while (r.next()) {
-                    long ms = r.getLong(3) - r.getLong(2) - Math.max(0, r.getLong(4));
-                    if (ms <= 0) { skipped++; continue; }
-                    try { sum.merge(UUID.fromString(r.getString(1)), ms, Long::sum); } catch (IllegalArgumentException ignored) { }
+            try (PreparedStatement ps = c.prepareStatement("SELECT u.uuid, s.session_start, s.session_end, s.afk_time FROM plan_sessions s"
+                    + " JOIN plan_users u ON u.id=s.user_id WHERE s.session_end > s.session_start AND s.session_end <= ?")) {
+                ps.setLong(1, before > 0 ? before : Long.MAX_VALUE);
+                try (ResultSet r = ps.executeQuery()) {
+                    while (r.next()) {
+                        long ms = r.getLong(3) - r.getLong(2) - Math.max(0, r.getLong(4));
+                        if (ms <= 0) { skipped++; continue; }
+                        try { sum.merge(UUID.fromString(r.getString(1)), ms, Long::sum); } catch (IllegalArgumentException ignored) { }
+                    }
                 }
             }
         }
