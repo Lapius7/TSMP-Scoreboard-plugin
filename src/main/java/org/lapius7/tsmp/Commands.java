@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-final class Commands implements CommandExecutor, TabCompleter {
+final class Commands implements CommandExecutor, TabCompleter, org.bukkit.event.Listener {
     private final TsmpPlugin pl;
 
     Commands(TsmpPlugin pl) { this.pl = pl; }
@@ -109,11 +109,11 @@ final class Commands implements CommandExecutor, TabCompleter {
             String nm = pl.nameOf(e.uuid());
             boolean me = s instanceof Player p && p.getUniqueId().equals(e.uuid());
             l().send(s, me ? "top.row-me" : "top.row", Lang.p("rank", i + 1), Lang.c("name", pl.ui().link(nm, "/tsmp me " + nm)),
-                    Lang.p("value", pl.value(sp.metric().kind(), e.value())));
+                    Lang.c("value", pl.colored(sp.metric().kind(), e.value())));
         }
         if (s instanceof Player p) {
-            int r = pl.counters().rank(sp.metric(), p.getUniqueId());
-            if (r > 0) l().send(s, "top.self", Lang.p("rank", r), Lang.p("value", pl.value(sp.metric().kind(), pl.counters().get(sp.metric(), p.getUniqueId()))));
+            int r = pl.rankOf(sp.metric(), p.getUniqueId());
+            if (r > 0) l().send(s, "top.self", Lang.p("rank", r), Lang.c("value", pl.colored(sp.metric().kind(), pl.valueOf(sp.metric(), p.getUniqueId()))));
         }
         pl.ui().pager(s, "/tsmp top " + sp.text(), page, pages);
     }
@@ -136,9 +136,9 @@ final class Commands implements CommandExecutor, TabCompleter {
         else { l().send(s, "player-only"); return; }
         var cells = pl.counters().ofPlayer(u);
         l().send(s, "me.header", Lang.p("name", pl.nameOf(u)));
-        for (Kind k : new Kind[]{Kind.BREAK, Kind.PLACE, Kind.LEVEL, Kind.MOVE, Kind.TIME}) {
+        for (Kind k : new Kind[]{Kind.BREAK, Kind.PLACE, Kind.LEVEL, Kind.MOVE, Kind.PLAYTIME, Kind.TIME, Kind.KILLS, Kind.DEATHS}) {
             long v = pl.counters().get(Metric.global(k), u);
-            if (v == 0 && (k == Kind.MOVE || k == Kind.TIME)) continue;
+            if (v == 0 && k != Kind.BREAK && k != Kind.PLACE && k != Kind.LEVEL) continue;
             int r = pl.counters().rank(Metric.global(k), u);
             l().send(s, "me.line", Lang.p("label", pl.kindLabel(k)), Lang.p("value", pl.value(k, v)), Lang.p("rank", r == 0 ? "-" : r));
         }
@@ -1201,7 +1201,7 @@ final class Commands implements CommandExecutor, TabCompleter {
         } else {
             lines.add("rank,uuid,name,value");
             int i = 1;
-            for (var e : pl.counters().sorted(sp.metric()))
+            for (var e : pl.ranking(sp.metric()))
                 lines.add(i++ + "," + e.uuid() + "," + q(pl.nameOf(e.uuid())) + "," + e.value());
         }
         Bukkit.getScheduler().runTaskAsynchronously(pl, () -> {
@@ -1233,6 +1233,28 @@ final class Commands implements CommandExecutor, TabCompleter {
     }
 
     // ---------- タブ補完 ----------
+    /** 項目の補完に説明を付ける。説明の無い候補だけのときは、通常の補完に任せる。 */
+    @org.bukkit.event.EventHandler(ignoreCancelled = true)
+    public void onAsyncTab(com.destroystokyo.paper.event.server.AsyncTabCompleteEvent e) {
+        if (!e.isCommand() || e.isHandled()) return;
+        String b = e.getBuffer();
+        String[] t = (b.startsWith("/") ? b.substring(1) : b).split(" ", -1);
+        String root = t[0].toLowerCase(Locale.ROOT);
+        if (root.startsWith("tsmp-scoreboard:")) root = root.substring(16);
+        if (t.length < 3 || !(root.equals("tsmp") || root.equals("tsmpscore"))) return;
+        if (!List.of("top", "sidebar", "sb", "hud", "board").contains(t[1].toLowerCase(Locale.ROOT))) return;
+        List<com.destroystokyo.paper.event.server.AsyncTabCompleteEvent.Completion> out = new ArrayList<>();
+        boolean any = false;
+        for (String x : onTabComplete(e.getSender(), null, root, Arrays.copyOfRange(t, 1, t.length))) {
+            String d = pl.describe(x.substring(Math.max(x.lastIndexOf(','), x.lastIndexOf('=')) + 1));
+            any |= d != null;
+            out.add(com.destroystokyo.paper.event.server.AsyncTabCompleteEvent.Completion.completion(x, d == null ? null : net.kyori.adventure.text.Component.text(d)));
+        }
+        if (!any) return;
+        e.completions(out);
+        e.setHandled(true);
+    }
+
     private static final int TAB_MAX = 50;
 
     /** 前方一致を先に、続けて部分一致。重複は除き、多すぎるときは打ち切る。 */

@@ -226,6 +226,15 @@ final class Collector implements Listener {
         st.put(key, new Recent(kind, now, mat, b.getWorld().getUID()));
     }
 
+    // ---- 死亡・キル ----
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDeath(org.bukkit.event.entity.EntityDeathEvent e) {
+        var v = e.getEntity();
+        if (v instanceof Player p) pl.counters().add(Metric.global(Kind.DEATHS), p.getUniqueId(), 1);
+        Player k = v.getKiller();
+        if (k != null && k != v) pl.counters().add(Metric.global(Kind.KILLS), k.getUniqueId(), 1);
+    }
+
     // ---- 爆発(TNT) ----
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onExplode(EntityExplodeEvent e) {
@@ -423,6 +432,7 @@ final class Collector implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         pl.playerSeen(e.getPlayer());
+        pl.joined(e.getPlayer(), System.currentTimeMillis());
         sessions.put(e.getPlayer().getUniqueId(), new Session());
         markActive(e.getPlayer().getUniqueId());
     }
@@ -435,5 +445,6 @@ final class Collector implements Listener {
         sessions.remove(u);
         moveFrac.remove(u);
         lastActive.remove(u);
+        pl.live().quit(u);
     }
 }

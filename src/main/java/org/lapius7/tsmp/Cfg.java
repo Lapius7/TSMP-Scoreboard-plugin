@@ -44,6 +44,9 @@ final class Cfg {
     final int maxItems;
     final String hudDefault;
     final int hudInterval;
+    final int pingEveryMs;
+    final int pingGood;
+    final int pingBad;
 
     Cfg(FileConfiguration c) {
         creative = c.getBoolean("count.creative", false);
@@ -85,6 +88,9 @@ final class Cfg {
         maxItems = Math.max(1, Math.min(8, c.getInt("display.max-items", 5)));
         hudDefault = c.getString("hud.default", "off");
         hudInterval = Math.max(2, c.getInt("hud.interval-ticks", 10));
+        pingEveryMs = Math.max(1, c.getInt("ping.interval-seconds", 3)) * 1000 - 100;
+        pingGood = c.getInt("ping.good-below", 80);
+        pingBad = Math.max(pingGood, c.getInt("ping.bad-from", 180));
         var sec = c.getConfigurationSection("area-types");
         if (sec != null) {
             for (String k : sec.getKeys(false)) {
@@ -93,11 +99,11 @@ final class Cfg {
                 EnumSet<Kind> ks = EnumSet.noneOf(Kind.class);
                 for (String x : t.getStringList("count")) {
                     Kind kk = Kind.of(x);
-                    if (kk != null) ks.add(kk);
+                    if (kk != null && kk.scoped()) ks.add(kk);
                 }
                 Kind pr = Kind.of(t.getString("progress", "place"));
                 String key = k.toLowerCase(java.util.Locale.ROOT);
-                types.put(key, new AreaType(key, t.getString("label", k), ks, pr != null ? pr : Kind.PLACE));
+                types.put(key, new AreaType(key, t.getString("label", k), ks, pr != null && pr.scoped() ? pr : Kind.PLACE));
             }
         }
         if (!types.containsKey("all"))

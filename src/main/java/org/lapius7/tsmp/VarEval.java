@@ -31,7 +31,7 @@ final class VarEval {
             Spec s = pl.resolve(params.substring(5));
             if (s == null) return null;
             if (player == null) return "-";
-            int r = pl.counters().rank(s.metric(), player.getUniqueId());
+            int r = pl.rankOf(s.metric(), player.getUniqueId());
             return r == 0 ? "-" : Integer.toString(r);
         }
         if (lp.startsWith("label_")) {
@@ -47,7 +47,7 @@ final class VarEval {
         }
         if (lp.startsWith("total_")) {
             Spec s = pl.resolve(params.substring(6));
-            return s == null ? null : pl.value(s.metric().kind(), pl.counters().total(s.metric()));
+            return s == null ? null : s.metric().live() ? "-" : pl.value(s.metric().kind(), pl.counters().total(s.metric()));
         }
         switch (lp) {
             case "zone" -> {
@@ -72,7 +72,7 @@ final class VarEval {
         Spec s = pl.resolve(params);
         if (s == null) return null;
         if (player == null) return "0";
-        return pl.value(s.metric().kind(), pl.counters().get(s.metric(), player.getUniqueId()));
+        return pl.value(s.metric().kind(), pl.valueOf(s.metric(), player.getUniqueId()));
     }
 
     private Area areaOf(OfflinePlayer op) {

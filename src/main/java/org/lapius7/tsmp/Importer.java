@@ -110,6 +110,27 @@ final class Importer {
         return new Source(l, Map.of(), skipped);
     }
 
+    /** バニラ統計から、プレイ時間(ms)・死亡数・キル数の通算を読む。uuids の人だけ。読めないファイルは飛ばす。 */
+    static List<Item> readBasics(Path dir, Set<UUID> uuids) {
+        List<Item> l = new ArrayList<>();
+        for (UUID u : uuids) {
+            Path f = dir.resolve(u + ".json");
+            if (!Files.isRegularFile(f)) continue;
+            try (Reader rd = Files.newBufferedReader(f, StandardCharsets.UTF_8)) {
+                JsonObject cu = JsonParser.parseReader(rd).getAsJsonObject().getAsJsonObject("stats").getAsJsonObject("minecraft:custom");
+                if (cu == null) continue;
+                l.add(new Item(u, Kind.PLAYTIME, Metric.ALL, stat(cu, "play_time") * 50));
+                l.add(new Item(u, Kind.DEATHS, Metric.ALL, stat(cu, "deaths")));
+                l.add(new Item(u, Kind.KILLS, Metric.ALL, stat(cu, "mob_kills") + stat(cu, "player_kills")));
+            } catch (IOException | RuntimeException ignored) { }
+        }
+        return l;
+    }
+
+    private static long stat(JsonObject cu, String k) {
+        return cu.has("minecraft:" + k) ? Math.max(0, cu.get("minecraft:" + k).getAsLong()) : 0;
+    }
+
     /** 実際に足す量。current は (uuid, kind, sub) のいまの TSMP の値。0 以下は含めない。 */
     interface Current { long get(UUID u, Kind k, String sub); }
 

@@ -22,12 +22,24 @@ final class Menu {
         return false;
     }
 
+    /** menu.<id> の行。後から増えた項目は menu.<id>-more に置き、同じグループの最後に差し込む(手で直した lang.yml でも出るように)。 */
+    private List<String> lines(String id) {
+        List<String> out = new ArrayList<>(l().list("menu." + id));
+        for (String m : l().list("menu." + id + "-more")) {
+            String g = m.split("\\|", 2)[0] + "|";
+            int at = out.size();
+            for (int i = 0; i < out.size(); i++) if (out.get(i).startsWith(g)) at = i + 1;
+            out.add(at, m);
+        }
+        return out;
+    }
+
     /** メニューを出す。vars の {p} は置き換え(サイドバーの接頭辞)。 */
     void show(CommandSender s, String id, String titleKey, String prefix) {
         pl.ui().heading(s, l().plain("menu." + titleKey));
         String last = "";
         boolean any = false;
-        for (String line : l().list("menu." + id)) {
+        for (String line : lines(id)) {
             String[] t = line.split("\\|", 6);
             if (t.length < 6 || !anyPerm(s, t[5])) continue;
             if (!t[0].equals(last)) { last = t[0]; l().send(s, "menu.group", Lang.p("group", t[0])); }
@@ -62,7 +74,7 @@ final class Menu {
     private void showBody(CommandSender s, String id, String titleKey, String prefix, boolean skipHeading) {
         if (skipHeading) {
             String last = "";
-            for (String line : l().list("menu." + id)) {
+            for (String line : lines(id)) {
                 String[] t = line.split("\\|", 6);
                 if (t.length < 6 || !anyPerm(s, t[5])) continue;
                 if (!t[0].equals(last)) { last = t[0]; l().send(s, "menu.group", Lang.p("group", t[0])); }

@@ -111,7 +111,7 @@ final class Hud implements Listener {
             Component o = null;
             for (Items.Item it : cfg.items) {
                 Metric m = it.spec().metric();
-                Component seg = l.get("hud.item", Lang.p("label", it.shown()), Lang.p("value", pl.value(m.kind(), pl.counters().get(m, p.getUniqueId()))));
+                Component seg = l.get("hud.item", Lang.p("label", it.shown()), Lang.c("value", pl.colored(m.kind(), pl.valueOf(m, p.getUniqueId()))));
                 o = o == null ? seg : o.append(l.get("hud.sep")).append(seg);
             }
             return o;

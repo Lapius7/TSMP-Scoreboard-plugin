@@ -34,6 +34,9 @@ public final class TsmpPlugin extends JavaPlugin {
     private final AtomicInteger nextArea = new AtomicInteger(1);
     private final AtomicInteger nextProject = new AtomicInteger(1);
     private final Map<Metric, Object[]> rankCache = new ConcurrentHashMap<>();
+    private final Live live = new Live();
+    private volatile String today = java.time.LocalDate.now().toString();
+    private long lastPresence, lastPing;
     final AtomicLong ignoredCount = new AtomicLong();
     private Sidebar sidebar;
     private Collector collector;
@@ -76,6 +79,8 @@ public final class TsmpPlugin extends JavaPlugin {
             return;
         }
         rebuild();
+        counters.dropOldDays(today);
+        store.deleteOldDays(today);
 
         collector = new Collector(this);
         collector.startPreview();
@@ -85,6 +90,7 @@ public final class TsmpPlugin extends JavaPlugin {
         var pc = getCommand("tsmp");
         pc.setExecutor(cmd);
         pc.setTabCompleter(cmd);
+        getServer().getPluginManager().registerEvents(cmd, this);
         sidebar = new Sidebar(this);
         getServer().getPluginManager().registerEvents(sidebar, this);
         sidebar.start();
@@ -113,7 +119,8 @@ public final class TsmpPlugin extends JavaPlugin {
                 getLogger().warning("PlaceholderAPI hook failed: " + t);
             }
         }
-        for (Player p : Bukkit.getOnlinePlayers()) { playerSeen(p); collector.markActive(p.getUniqueId()); }
+        for (Player p : Bukkit.getOnlinePlayers()) { playerSeen(p); joined(p, p.getLastLogin()); collector.markActive(p.getUniqueId()); }
+        seedBasics();
         getLogger().info("Loaded " + areas.size() + " areas, " + projects.size() + " projects.");
     }
 
@@ -135,17 +142,67 @@ public final class TsmpPlugin extends JavaPlugin {
     /** 活動時間: オンラインで、直近 idle-seconds 以内に動いた・操作したプレイヤーに 1 秒ごとに加算する。 */
     private void startPresence() {
         if (presenceTask != null) presenceTask.cancel();
+        lastPresence = System.currentTimeMillis();
         presenceTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
             long now = System.currentTimeMillis();
             long idle = cfg.projectIdleMs;
+            long el = Math.max(0, Math.min(10_000, now - lastPresence)); // 遅れた分も数える(止まっていた時間は除く)
+            lastPresence = now;
+            rollDay();
+            boolean ping = now - lastPing >= cfg.pingEveryMs;
+            if (ping) lastPing = now;
+            Metric total = Metric.global(Kind.PLAYTIME), day = new Metric('G', 0, Kind.PLAYTIME, Metric.DAY + today);
             for (Player p : Bukkit.getOnlinePlayers()) {
                 UUID u = p.getUniqueId();
+                live.sample(p, now, ping);
+                counters.add(total, u, el);
+                counters.add(day, u, el);
                 if (now - collector.lastActive(u) > idle) continue;
                 org.bukkit.Location l = p.getLocation();
                 if (!collector.eligible(p, l.getWorld())) continue;
                 applyTime(u, l.getWorld().getName(), l.getBlockX(), l.getBlockY(), l.getBlockZ(), 1000);
             }
         }, 20L, 20L);
+    }
+
+    /** 日付が変わったら、昨日までの日別のプレイ時間を捨てる。 */
+    private void rollDay() {
+        String d = java.time.LocalDate.now().toString();
+        if (d.equals(today)) return;
+        today = d;
+        counters.dropOldDays(d);
+        rankCache.clear();
+        store.deleteOldDays(d);
+    }
+
+    /** 参加した人: 今の値の記録を始め、プレイ時間などの記録がまだ無ければバニラ統計の通算から始める。 */
+    void joined(Player p, long since) {
+        UUID u = p.getUniqueId();
+        live.join(u, since > 0 ? since : System.currentTimeMillis());
+        if (counters.has(Metric.global(Kind.PLAYTIME), u)) return;
+        counters.add(Metric.global(Kind.PLAYTIME), u, p.getStatistic(org.bukkit.Statistic.PLAY_ONE_MINUTE) * 50L);
+        counters.add(Metric.global(Kind.DEATHS), u, p.getStatistic(org.bukkit.Statistic.DEATHS));
+        counters.add(Metric.global(Kind.KILLS), u, (long) p.getStatistic(org.bukkit.Statistic.MOB_KILLS) + p.getStatistic(org.bukkit.Statistic.PLAYER_KILLS));
+    }
+
+    /** 初回だけ: 今いない人のプレイ時間・死亡数・キル数を、バニラ統計の通算から始める。ファイルは別スレッドで読む。 */
+    private void seedBasics() {
+        try {
+            if (store.loadMeta("seed.basics") != null) return;
+        } catch (Exception e) { getLogger().warning("seed.basics load: " + e.getMessage()); return; }
+        var who = java.util.Set.copyOf(names.keySet());
+        Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+            List<Importer.Item> items = Importer.readBasics(ImportCmd.statsDir(), who);
+            Bukkit.getScheduler().runTask(this, () -> {
+                java.util.Set<UUID> done = new java.util.HashSet<>();
+                for (UUID u : who) if (counters.has(Metric.global(Kind.PLAYTIME), u)) done.add(u);
+                for (Importer.Item i : items) if (!done.contains(i.uuid())) counters.add(Metric.global(i.kind()), i.uuid(), i.amount());
+                rankCache.clear();
+                store.flush(counters.drainDirty());
+                store.saveMeta("seed.basics", Long.toString(System.currentTimeMillis()));
+                getLogger().info("Started playtime, deaths and kills from vanilla statistics (" + items.size() / 3 + " players).");
+            });
+        });
     }
 
     /** 活動時間(ms)を全体・いる場所のエリア・進行中プロジェクトへ加算する。 */
@@ -193,6 +250,7 @@ public final class TsmpPlugin extends JavaPlugin {
     Lang lang() { return lang; }
     Cfg cfg() { return cfg; }
     Counters counters() { return counters; }
+    Live live() { return live; }
     Sidebar sidebar() { return sidebar; }
     Collector collector() { return collector; }
     BlockLog blockLog() { return blockLog; }
@@ -425,9 +483,20 @@ public final class TsmpPlugin extends JavaPlugin {
             @SuppressWarnings("unchecked") List<Counters.Entry> l = (List<Counters.Entry>) c[1];
             return l;
         }
-        List<Counters.Entry> l = counters.sorted(m);
+        List<Counters.Entry> l = m.live() ? live.sorted(m) : counters.sorted(m);
         rankCache.put(m, new Object[]{now, l});
         return l;
+    }
+
+    /** 1 人の値。今の値の項目で分からないときは Live.UNKNOWN。 */
+    long valueOf(Metric m, UUID u) { return m.live() ? live.get(m, u) : counters.get(m, u); }
+
+    /** 1 始まりの順位。記録が無い・オンラインでないときは 0。 */
+    int rankOf(Metric m, UUID u) {
+        if (!m.live()) return counters.rank(m, u);
+        var l = ranking(m);
+        for (int i = 0; i < l.size(); i++) if (l.get(i).uuid().equals(u)) return i + 1;
+        return 0;
     }
 
     // ---- 設定(プレイヤーごと) ----
@@ -457,9 +526,21 @@ public final class TsmpPlugin extends JavaPlugin {
     }
 
     String value(Kind k, long v) {
-        if (k == Kind.TIME) return dur(v);
+        if (v == Live.UNKNOWN) return "-";
+        if (k == Kind.TIME || k == Kind.PLAYTIME) return Fmt.time(v);
+        if (k == Kind.PING) return v + "ms";
+        if (k == Kind.HEALTH) return v + "HP";
         if (k == Kind.MOVE) return v >= 10_000 ? String.format(Locale.ROOT, "%,.1f km", v / 1000.0) : String.format(Locale.ROOT, "%,d m", v);
         return String.format(Locale.ROOT, "%,d", v);
+    }
+
+    /** 値の文字。ping と体力は色つき、ほかは文面側の色のまま。 */
+    net.kyori.adventure.text.Component colored(Kind k, long v) { return tint(k, v, value(k, v)); }
+
+    net.kyori.adventure.text.Component tint(Kind k, long v, String text) {
+        String c = Fmt.color(k, v, cfg.pingGood, cfg.pingBad);
+        var t = net.kyori.adventure.text.Component.text(text);
+        return c == null ? t : t.color(net.kyori.adventure.text.format.NamedTextColor.NAMES.value(c));
     }
 
     String when(long ts) {
@@ -484,7 +565,8 @@ public final class TsmpPlugin extends JavaPlugin {
         String head = t[0].toLowerCase(Locale.ROOT);
         if (t.length == 1) {
             Kind k = Kind.of(head);
-            return k == null ? null : new Spec(Metric.global(k), lang.str("label.global", "kind", kindLabel(k)), k.key);
+            if (k == null) return playtime(head);
+            return new Spec(Metric.global(k), lang.str("label.global", "kind", kindLabel(k)), k.key);
         }
         switch (head) {
             case "block", "mined", "placed" -> {
@@ -498,7 +580,7 @@ public final class TsmpPlugin extends JavaPlugin {
                 if (t.length != 3 && t.length != 4) return null;
                 Area a = zone(t[1]);
                 Kind k = Kind.of(t[2]);
-                if (a == null || k == null) return null;
+                if (a == null || k == null || !k.scoped()) return null;
                 if (t.length == 4) {
                     Material bm = blockFilter(k, t[3]);
                     if (bm == null) return null;
@@ -512,7 +594,7 @@ public final class TsmpPlugin extends JavaPlugin {
                 if (t.length != 3 && t.length != 4) return null;
                 Project p = project(t[1]);
                 Kind k = Kind.of(t[2]);
-                if (p == null || k == null) return null;
+                if (p == null || k == null || !k.scoped()) return null;
                 if (t.length == 4) {
                     Material bm = blockFilter(k, t[3]);
                     if (bm == null) return null;
@@ -528,6 +610,23 @@ public final class TsmpPlugin extends JavaPlugin {
         }
     }
 
+    /** playtime:today / playtime:active / playtime:session。PlaceholderAPI 用に playtime_today の形も受ける。 */
+    private Spec playtime(String head) {
+        if (!head.startsWith("playtime:") && !head.startsWith("playtime_")) return null;
+        return switch (head.substring(9)) {
+            case "today" -> new Spec(new Metric('G', 0, Kind.PLAYTIME, Metric.DAY + today), lang.plain("label.playtime-today"), "playtime:today");
+            case "session" -> new Spec(new Metric('G', 0, Kind.PLAYTIME, Metric.SESSION), lang.plain("label.playtime-session"), "playtime:session");
+            case "active" -> resolve(Kind.TIME.key);
+            default -> null;
+        };
+    }
+
+    /** 項目の説明(補完に出す)。無ければ null。 */
+    String describe(String spec) {
+        String t = spec.toLowerCase(Locale.ROOT).replace(':', '-');
+        return lang.has("desc." + t) ? lang.plain("desc." + t) : null;
+    }
+
     /** ブロック指定つきの項目で使えるブロック(掘る・置くのみ)。 */
     private Material blockFilter(Kind k, String name) {
         if (k != Kind.BREAK && k != Kind.PLACE) return null;
@@ -537,7 +636,7 @@ public final class TsmpPlugin extends JavaPlugin {
 
     /** いま実在する項目の例(固定の例だけにしない)。 */
     String specExamples() {
-        List<String> l = new ArrayList<>(List.of("mined", "placed", "level", "block.STONE"));
+        List<String> l = new ArrayList<>(List.of("mined", "placed", "level", "playtime", "ping", "block.STONE"));
         int n = 0;
         for (Project p : projects.values()) { if (n++ >= 2) break; l.add("project." + p.name + ".place"); }
         n = 0;
@@ -551,7 +650,7 @@ public final class TsmpPlugin extends JavaPlugin {
         String t = text == null ? "" : text.trim();
         String[] parts = t.split("\\.", -1);
         String head = parts[0].toLowerCase(Locale.ROOT);
-        String kinds = String.join(", ", java.util.Arrays.stream(Kind.values()).map(k -> k.key).toList());
+        String kinds = String.join(", ", Kind.SCOPED.stream().map(k -> k.key).toList());
         if ((head.equals("project") || head.equals("zone")) && parts.length == 4) {
             Kind k4 = Kind.of(parts[2]);
             boolean known = head.equals("project") ? project(parts[1]) != null : zone(parts[1]) != null;
@@ -632,15 +731,16 @@ public final class TsmpPlugin extends JavaPlugin {
     List<String> specStems() {
         List<String> l = new ArrayList<>();
         for (Kind k : Kind.values()) l.add(k.key);
+        l.addAll(List.of("playtime:today", "playtime:active", "playtime:session"));
         l.add("mined");
         l.add("placed");
         l.add("block.");
         l.add("placed.");
         for (Area a : zones()) {
-            for (Kind k : Kind.values()) l.add("zone." + a.name() + "." + k.key);
+            for (Kind k : Kind.SCOPED) l.add("zone." + a.name() + "." + k.key);
         }
         for (Project p : projects.values()) {
-            for (Kind k : Kind.values()) l.add("project." + p.name + "." + k.key);
+            for (Kind k : Kind.SCOPED) l.add("project." + p.name + "." + k.key);
         }
         return l;
     }
