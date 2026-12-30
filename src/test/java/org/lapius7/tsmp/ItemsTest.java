@@ -90,4 +90,9 @@ class ItemsTest {
         assertFalse(n.has(total, B));
         r.close();
     }
+
+    @Test void editOperationsAreNotDescribedAsItems() {
+        for (String b : List.of("tsmp sidebar edit ", "tsmp hud edit mo", "tsmp board mo", "tsmp board edit main mo")) assertTrue(Commands.opSlot(b.split(" ", -1)), b);
+        for (String b : List.of("tsmp sidebar mo", "tsmp top mo", "tsmp sidebar edit add mo", "tsmp board edit main add mo", "tsmp board create main mo")) assertFalse(Commands.opSlot(b.split(" ", -1)), b);
+    }
 }

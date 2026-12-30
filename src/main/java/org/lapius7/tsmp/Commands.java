@@ -1244,15 +1244,22 @@ final class Commands implements CommandExecutor, TabCompleter, org.bukkit.event.
         if (t.length < 3 || !(root.equals("tsmp") || root.equals("tsmpscore"))) return;
         if (!List.of("top", "sidebar", "sb", "hud", "board").contains(t[1].toLowerCase(Locale.ROOT))) return;
         List<com.destroystokyo.paper.event.server.AsyncTabCompleteEvent.Completion> out = new ArrayList<>();
-        boolean any = false;
+        boolean any = false, op = opSlot(t);
         for (String x : onTabComplete(e.getSender(), null, root, Arrays.copyOfRange(t, 1, t.length))) {
-            String d = pl.describe(x.substring(Math.max(x.lastIndexOf(','), x.lastIndexOf('=')) + 1));
+            String d = op ? null : pl.describe(x.substring(Math.max(x.lastIndexOf(','), x.lastIndexOf('=')) + 1));
             any |= d != null;
             out.add(com.destroystokyo.paper.event.server.AsyncTabCompleteEvent.Completion.completion(x, d == null ? null : net.kyori.adventure.text.Component.text(d)));
         }
         if (!any) return;
         e.completions(out);
         e.setHandled(true);
+    }
+
+    /** 操作名を選ぶ位置か。操作の move に、項目の move(移動距離)の説明を付けないため。 */
+    static boolean opSlot(String[] t) {
+        int n = t.length;
+        if (!t[1].equalsIgnoreCase("board")) return t[n - 2].equalsIgnoreCase("edit");
+        return n == 3 || n == 5 && t[2].equalsIgnoreCase("edit");
     }
 
     private static final int TAB_MAX = 50;

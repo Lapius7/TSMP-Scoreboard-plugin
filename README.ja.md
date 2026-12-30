@@ -80,10 +80,10 @@ Paper 26.3 と Java 25 が必要です。PlaceholderAPI は任意で、プレー
 | コマンド | 権限 | 内容 |
 |---|---|---|
 | `/tsmp me [プレイヤー]` | `tsmp.use`(全員) | 自分(または指定した人)の統計 |
-| `/tsmp top <項目> [ページ]` | `tsmp.use` | 項目別ランキング(`mined`、`placed`、`level`、`move`、`time`、`block.STONE`、`placed.STONE`、`zone.<名前>.<種類>`、`project.<名前>.<種類>`) |
+| `/tsmp top <項目> [ページ]` | `tsmp.use` | 項目別ランキング(`mined`、`placed`、`level`、`move`、`time`、`playtime`、`ping`、`kills`、`deaths`、`health`、`block.STONE`、`placed.STONE`、`zone.<名前>.<種類>`、`project.<名前>.<種類>`) |
 | `/tsmp block <ブロック>` | `tsmp.use` | 1 種類のブロックのランキング |
 | `/tsmp session [reset]` | `tsmp.use` | 今回の作業をブロック別に集計(自分だけに表示) |
-| `/tsmp sidebar [off\|session\|<項目,項目…>]` | `tsmp.use` | 自分だけのサイドバーを切り替え。項目はコンマ区切り(`level,mined`) |
+| `/tsmp sidebar [off\|session\|<項目,項目…>]` | `tsmp.use` | 自分だけのサイドバーを切り替え。項目はコンマ区切り(`level,mined`、`playtime,ping`) |
 | `/tsmp sidebar edit <操作> [値]` | `tsmp.use` | 自分のサイドバーをその場で変える: `items`・`add`・`remove`・`move`・`label`・`title`・`rows`・`mode`(`self` = 項目ごとに自分の値と順位、`rank` = 項目ごとの上位表) |
 | `/tsmp sidebar all <項目,項目…> [タイトル] [world:<名前>] [zone:<名前>] [rows:<数>] [mode:<並べ方>]` / `sidebar all edit <操作>` / `sidebar all off` | `tsmp.sidebar.all`(OP) | ランキングを全員のサイドバーに出す、その場で変える、止める |
 | `/tsmp hud [off\|actionbar\|bossbar]` | `tsmp.use` | 手持ちの個数と、ゾーンの残りを表示 |
@@ -113,13 +113,18 @@ Paper 26.3 と Java 25 が必要です。PlaceholderAPI は任意で、プレー
 
 引数なしの `/tsmp` は、すべての機能へ届くクリック式のメニューを開きます(管理項目は権限のある人にだけ見えます)。`/tsmp sidebar`・`top`・`hud`・`zone`・`board`・`project` も、引数なしならエラーではなく専用のメニューか手順の案内を出します。`/tsmp admin` は管理ツールの一覧です。未知のサブコマンドには一番近いものを提案します。0.6.x までのコマンド名はすべてそのまま使えます。
 
-項目は従来の語に加えて平易な名前でも指定できます。`掘った数`/`mined`、`置いた数`/`placed`、`整地数`/`level`、`移動距離`/`move`、`活動時間`/`time`、`ピストン`/`piston`。`sidebar 消す`・`今回` は `off`・`session` と同じです。`top <ブロック>`(例 `top STONE`)で1種類のブロックのランキングを見られます。
+項目は従来の語に加えて平易な名前でも指定できます。`掘った数`/`mined`、`置いた数`/`placed`、`整地数`/`level`、`移動距離`/`move`、`活動時間`/`time`、`ピストン`/`piston`、`プレイ時間`/`playtime`、`キル数`/`kills`、`死亡数`/`deaths`、`体力`/`health`。`sidebar 消す`・`今回` は `off`・`session` と同じです。`top <ブロック>`(例 `top STONE`)で1種類のブロックのランキングを見られます。
 
 ### 記録の仕様
 
 全体の記録(`mined`・`placed`・`level`・`move`・`time`・`piston`)は 0.7.0 の起動時から積み上がり、サイドバーを出しても作り直されません。プロジェクトとゾーンはそれぞれの開始から記録します。
 
 - **`time`(活動時間)**: オンラインで活動している間、1秒ごとに1秒を加えます。活動とは、`project.idle-seconds`(既定 120 秒)以内のブロックの設置・破壊、ブロックをまたぐ移動、チャットです。立ち止まったままの放置では増えません。いるゾーンと実行中のプロジェクトにも加わります。
+- **`playtime`(プレイ時間)**: オンラインでいる間の通算で、放置も含みます。`playtime:today` は今日の分、`playtime:active` は `time` と同じ、`playtime:session` は参加してからの時間です。
+- **`kills`・`deaths`**: 倒した Mob とプレイヤーの数、死んだ回数です。
+- **`ping`・`health`**: 今の通信の遅延と体力です。保存せず、順位はオンラインの人だけで付けます。ping は小さい順に並べ、低・普通・高を色で分けます。
+- `playtime`・`kills`・`deaths` の通算は、最初の起動時にゲーム標準の統計から引き継ぎます。`playtime:today` は導入した時点から数えます。
+- 新しい5項目(`playtime`・`ping`・`kills`・`deaths`・`health`)は全体の値だけで、ゾーンとプロジェクト別には出せません。
 - **`move`(移動距離)**: 歩く・走る・泳ぐ・飛ぶで動いたブロック数です(1回の移動の水平・垂直距離の合計)。乗り物、テレポート、ワールド移動、クリエイティブ(`count.creative` が無効のとき)、1回で 10 ブロックを超える移動は数えません。端数は持ち越すので、ゆっくり歩いても取りこぼしません。
 - **`piston`**: ピストンが動かしたブロック数で、独立した項目です(`count.piston` が必要)。以前は `move` でした。
 - 値がまだ無い項目は `あなた 0 (これから記録)` と出し、「記録なし」は本当に対象が無いとき(プロジェクトが未開始・終了済み・範囲なし・削除済み)だけです。
@@ -189,7 +194,7 @@ PlaceholderAPI が必要です。識別子は `tsmp`、`<spec>` は `/tsmp top` 
 
 | プレースホルダー | 値 |
 |---|---|
-| `%tsmp_<spec>%` | プレイヤーのその項目の値(`%tsmp_mined%`、`%tsmp_block.STONE%` など) |
+| `%tsmp_<spec>%` | プレイヤーのその項目の値(`%tsmp_mined%`、`%tsmp_block.STONE%`、`%tsmp_playtime_today%` など) |
 | `%tsmp_rank_<spec>%` | プレイヤーの順位(なければ `-`) |
 | `%tsmp_top_name_<n>_<spec>%` / `%tsmp_top_value_<n>_<spec>%` | `n` 位の名前と値 |
 | `%tsmp_label_<spec>%` | 項目の表示名 |
@@ -215,6 +220,8 @@ PlaceholderAPI が必要です。識別子は `tsmp`、`<spec>` は `/tsmp top` 
 | `area-types.*` | all・build・level・mine | 種別ごとに数える操作 |
 | `sidebar.all.persist` / `allow-personal-hide` / `announce` | `true` / `true` / `true` | 全員向けサイドバー: 再起動後も続ける / 各自が隠せる / 開始と終了を知らせる |
 | `project.idle-seconds` | `120` | これより長く手が止まった時間は、活動時間に入れない |
+| `ping.interval-seconds` | `3` | ping を読み直す間隔(秒) |
+| `ping.good-below` / `ping.bad-from` | `80` / `180` | この値未満は緑、この値以上は赤、間は黄 |
 | `log.retention-days` / `log.max-rows` | `14` / `2000000` | ブロックログを残す期間と件数 |
 | `rollback.max-blocks` / `blocks-per-tick` | `20000` / `500` | 1 回の巻き戻しの上限と速さ |
 | `boards.interval-seconds` | `5` | ボードの既定の更新間隔(読み込み済みチャンクのみ)。ボードごとに `edit interval` で変えられる |
@@ -248,6 +255,7 @@ PlaceholderAPI が必要です。識別子は `tsmp`、`<spec>` は `/tsmp top` 
 
 ## 注意点
 
-- 集計は、このプラグイン自身の記録です。ゲーム標準の統計は使いません。
+- 集計は、このプラグイン自身の記録です。ゲーム標準の統計は、`playtime`・`kills`・`deaths` の最初の値と `/tsmp import` にだけ使います。
+- Geyser で参加した統合版の人の ping は、Geyser の `forward-player-ping` が `false` だと実際より小さく出ることがあります。
 - 数え始めるのは、導入してからです。過去の作業は取り込みません。
 - ブロックログは大きくなります。ディスクに合わせて `log.retention-days` と `log.max-rows` を決めてください。
