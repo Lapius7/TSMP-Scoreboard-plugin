@@ -80,10 +80,10 @@ Upgrading from 0.1.0 is automatic. A project that was tied to an area keeps that
 | Command | Permission | What it does |
 |---|---|---|
 | `/tsmp me [player]` | `tsmp.use` (everyone) | Your totals, or another player's |
-| `/tsmp top <item> [page]` | `tsmp.use` | Ranking by item (`mined`, `placed`, `level`, `move`, `time`, `block.STONE`, `placed.STONE`, `zone.<name>.<kind>`, `project.<name>.<kind>`) |
+| `/tsmp top <item> [page]` | `tsmp.use` | Ranking by item (`mined`, `placed`, `level`, `move`, `time`, `playtime`, `ping`, `kills`, `deaths`, `health`, `block.STONE`, `placed.STONE`, `zone.<name>.<kind>`, `project.<name>.<kind>`) |
 | `/tsmp block <block>` | `tsmp.use` | Ranking for one block type |
 | `/tsmp session [reset]` | `tsmp.use` | This session's work by block type (shown only to you) |
-| `/tsmp sidebar [off\|session\|<items>]` | `tsmp.use` | Toggle your private sidebar; `<items>` is comma-separated (`level,mined`) |
+| `/tsmp sidebar [off\|session\|<items>]` | `tsmp.use` | Toggle your private sidebar; `<items>` is comma-separated (`level,mined`, `playtime,ping`) |
 | `/tsmp sidebar edit <op> [value]` | `tsmp.use` | Change your sidebar in place: `items`, `add`, `remove`, `move`, `label`, `title`, `rows`, `mode` (`self` = my value and rank per item, `rank` = a top list per item) |
 | `/tsmp sidebar all <items> [title] [world:<name>] [zone:<name>] [rows:<n>] [mode:<mode>]` / `sidebar all edit <op>` / `sidebar all off` | `tsmp.sidebar.all` (OP) | Show rankings on everyone's sidebar, change them in place, or stop |
 | `/tsmp hud [off\|actionbar\|bossbar]` | `tsmp.use` | Held block count and remaining amount in the zone |
@@ -113,13 +113,18 @@ Upgrading from 0.1.0 is automatic. A project that was tied to an area keeps that
 
 `/tsmp` with no arguments opens a clickable menu that reaches every feature (admin entries only if you may use them). `/tsmp sidebar`, `top`, `hud`, `zone`, `board` and `project` with no arguments open their own menu or step-by-step guide instead of an error; `/tsmp admin` lists the admin tools. An unknown subcommand suggests the closest one. Every command name from 0.6.x still works.
 
-Items accept plain names as well as the old words: `掘った数`/`mined`, `置いた数`/`placed`, `整地数`/`level`, `移動距離`/`move`, `活動時間`/`time`, `ピストン`/`piston`; `sidebar 消す`/`今回` equal `off`/`session`. `top <block>` (for example `top STONE`) ranks one block type.
+Items accept plain names as well as the old words: `掘った数`/`mined`, `置いた数`/`placed`, `整地数`/`level`, `移動距離`/`move`, `活動時間`/`time`, `ピストン`/`piston`, `プレイ時間`/`playtime`, `キル数`/`kills`, `死亡数`/`deaths`, `体力`/`health`; `sidebar 消す`/`今回` equal `off`/`session`. `top <block>` (for example `top STONE`) ranks one block type.
 
 ### What is recorded
 
 Global records (`mined`, `placed`, `level`, `move`, `time`, `piston`) accumulate from the moment 0.7.0 starts and are not restarted when a sidebar is shown. Projects and zones record from their own start.
 
 - **`time` (active time)**: one second is added for each second a player is online and active. Active means a block placed or broken, a block-to-block move, or a chat message within `project.idle-seconds` (default 120); standing still or AFK stops it. It is also added to the zones and running projects the player is in.
+- **`playtime`**: total time online, AFK included. `playtime:today` is today's share, `playtime:active` is the same as `time`, and `playtime:session` is the time since joining.
+- **`kills`, `deaths`**: mobs and players killed, and times died.
+- **`ping`, `health`**: the current latency and health. They are not stored, and only online players are ranked. Ping is sorted from the lowest and colored as low, medium or high.
+- Totals for `playtime`, `kills` and `deaths` start from the game's own statistics on the first run. `playtime:today` counts from installation.
+- These five items (`playtime`, `ping`, `kills`, `deaths`, `health`) are server-wide only, not per zone or project.
 - **`move` (distance)**: blocks walked, run, swum or flown, summed by the horizontal and vertical distance of each move. Vehicles (boats, minecarts, horses), teleports, world changes, creative mode (unless `count.creative`) and jumps over 10 blocks per event are not counted. Fractions are carried over, so slow walking is not lost.
 - **`piston`**: blocks moved by pistons, kept as its own item (needs `count.piston`). It used to be called `move`.
 - A sidebar item with no value yet shows `You 0 (starts now)`; "no record" appears only when there really is no target (project not started, ended, no range, deleted).
@@ -189,7 +194,7 @@ Requires PlaceholderAPI. Identifier: `tsmp`. `<spec>` is the same item text as i
 
 | Placeholder | Value |
 |---|---|
-| `%tsmp_<spec>%` | The player's value for the item, such as `%tsmp_mined%` or `%tsmp_block.STONE%` |
+| `%tsmp_<spec>%` | The player's value for the item, such as `%tsmp_mined%`, `%tsmp_block.STONE%` or `%tsmp_playtime_today%` |
 | `%tsmp_rank_<spec>%` | The player's rank (`-` if none) |
 | `%tsmp_top_name_<n>_<spec>%` / `%tsmp_top_value_<n>_<spec>%` | Name and value at rank `n` |
 | `%tsmp_label_<spec>%` | Display name of the item |
@@ -215,6 +220,8 @@ Requires PlaceholderAPI. Identifier: `tsmp`. `<spec>` is the same item text as i
 | `area-types.*` | all, build, level, mine | What each zone type counts |
 | `sidebar.all.persist` / `allow-personal-hide` / `announce` | `true` / `true` / `true` | Broadcast sidebar: survive restarts, let players hide it, announce start and stop |
 | `project.idle-seconds` | `120` | Gaps longer than this are not counted as active time |
+| `ping.interval-seconds` | `3` | How often ping is read (seconds) |
+| `ping.good-below` / `ping.bad-from` | `80` / `180` | Green below the first, red from the second, yellow between |
 | `log.retention-days` / `log.max-rows` | `14` / `2000000` | How long and how much the block log keeps |
 | `rollback.max-blocks` / `blocks-per-tick` | `20000` / `500` | Limit per rollback and speed |
 | `boards.interval-seconds` | `5` | Default board refresh interval (only loaded chunks); a board can override it with `edit interval` |
@@ -238,6 +245,7 @@ For 0.6.0 the changes were checked by hand on the same test server (the 0.5.0 su
 
 ## Notes
 
-- Mined and placed counts are your own records; the game's built-in statistics are not used.
+- Counts are the plugin's own records. The game's built-in statistics are used only for the first values of `playtime`, `kills` and `deaths`, and by `/tsmp import`.
+- For Bedrock players joining through Geyser, ping can read lower than it really is while Geyser's `forward-player-ping` is `false`.
 - Counting starts when the plugin is installed. Past activity is not imported.
 - The block log can grow large. Set `log.retention-days` and `log.max-rows` to fit your disk.
