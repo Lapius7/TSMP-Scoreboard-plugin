@@ -293,8 +293,11 @@ final class Store {
         return f;
     }
 
-    void flush(List<Counters.C> cells) {
-        if (cells.isEmpty()) return;
+    void flush(List<Counters.C> cells) { flush(cells, null); }
+
+    /** doneKey があれば、集計の保存に成功したときだけ meta に印を付ける。 */
+    void flush(List<Counters.C> cells, String doneKey) {
+        if (cells.isEmpty() && doneKey == null) return;
         // 値は書き込み時点のスナップショットをここで取る。
         long[] vals = new long[cells.size()];
         for (int i = 0; i < vals.length; i++) vals[i] = Math.max(0, cells.get(i).v.sum());
@@ -313,7 +316,12 @@ final class Store {
                     ps.setLong(6, vals[i]);
                     ps.addBatch();
                 }
-                ps.executeBatch();
+                if (vals.length > 0) ps.executeBatch();
+                if (doneKey != null) try (PreparedStatement mk = con.prepareStatement("INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v")) {
+                    mk.setString(1, doneKey);
+                    mk.setString(2, Long.toString(System.currentTimeMillis()));
+                    mk.executeUpdate();
+                }
                 con.commit();
                 lastFlushRows = vals.length;
             } catch (SQLException e) {

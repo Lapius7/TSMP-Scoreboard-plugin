@@ -20,8 +20,8 @@ import java.nio.charset.StandardCharsets;
 final class Lang {
     private final TsmpPlugin plugin;
     private final MiniMessage mm = MiniMessage.miniMessage();
-    private YamlConfiguration y = new YamlConfiguration();
-    private TagResolver styles = TagResolver.empty();
+    private volatile YamlConfiguration y = new YamlConfiguration();
+    private volatile TagResolver styles = TagResolver.empty();
     static final java.util.List<String> STYLES = java.util.List.of("ok", "warn", "err", "dim", "hi", "acc", "head", "bar", "req", "opt");
 
     static final int LANG_VERSION = 7;
@@ -44,27 +44,28 @@ final class Lang {
                 }
             }
         }
-        y = YamlConfiguration.loadConfiguration(f);
+        YamlConfiguration n = YamlConfiguration.loadConfiguration(f); // 出来上がるまで y に入れない(補完は別スレッドから読む)
         var prev = plugin.getResource("lang-previous.yml");
-        if (prev != null) dropUnedited(y, YamlConfiguration.loadConfiguration(new InputStreamReader(prev, StandardCharsets.UTF_8)));
+        if (prev != null) dropUnedited(n, YamlConfiguration.loadConfiguration(new InputStreamReader(prev, StandardCharsets.UTF_8)));
         var in = plugin.getResource("lang.yml");
         if (in != null) {
             YamlConfiguration def = YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
-            y.setDefaults(def);
+            n.setDefaults(def);
             // 0.1.0 の lang.yml に残る、廃止した残り時間(<eta>)を含む文面は既定値に戻す。
-            for (String k : y.getKeys(true)) {
-                String v = y.isString(k) ? y.getString(k) : null;
-                if (v != null && v.contains("<eta>")) y.set(k, def.get(k));
+            for (String k : n.getKeys(true)) {
+                String v = n.isString(k) ? n.getString(k) : null;
+                if (v != null && v.contains("<eta>")) n.set(k, def.get(k));
             }
         }
         // 色は意味ごとに style: で決める。本文は <ok> <warn> <err> <dim> <hi> <acc> <head> <bar> <req> <opt> を使う。
         TagResolver.Builder b = TagResolver.builder();
-        for (String n : STYLES) {
-            String v = y.getString("style." + n, "white");
+        for (String st : STYLES) {
+            String v = n.getString("style." + st, "white");
             TextColor c = v.startsWith("#") ? TextColor.fromHexString(v) : NamedTextColor.NAMES.value(v);
-            b.resolver(TagResolver.resolver(n, Tag.styling(c == null ? NamedTextColor.WHITE : c)));
+            b.resolver(TagResolver.resolver(st, Tag.styling(c == null ? NamedTextColor.WHITE : c)));
         }
         styles = b.build();
+        y = n;
     }
 
     /** 前の版の既定と同じままの文を外し、新しい既定が使われるようにする。手で直した文は残す。ファイルは書き換えない。 */
