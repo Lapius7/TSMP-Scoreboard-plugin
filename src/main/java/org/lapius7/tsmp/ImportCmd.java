@@ -44,7 +44,7 @@ final class ImportCmd {
 
     private Path planDb() { return pl.getDataFolder().toPath().toAbsolutePath().getParent().resolve("Plan").resolve("database.db"); }
 
-    private Path statsDir() {
+    static Path statsDir() {
         String level = "world";
         try (var in = Files.newBufferedReader(Path.of("server.properties"))) {
             var pr = new java.util.Properties();

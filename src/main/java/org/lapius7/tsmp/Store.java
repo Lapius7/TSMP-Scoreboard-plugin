@@ -229,6 +229,16 @@ final class Store {
         });
     }
 
+    /** 今日以外の日別のプレイ時間を消す。 */
+    void deleteOldDays(String today) {
+        submit(con -> {
+            try (PreparedStatement ps = con.prepareStatement("DELETE FROM counters WHERE scope='G' AND sid=0 AND kind='playtime' AND sub LIKE 'day:%' AND sub<>?")) {
+                ps.setString(1, Metric.DAY + today);
+                ps.executeUpdate();
+            }
+        });
+    }
+
     void deleteBoard(int id) {
         submit(con -> {
             try (PreparedStatement ps = con.prepareStatement("DELETE FROM boards WHERE id=?")) {

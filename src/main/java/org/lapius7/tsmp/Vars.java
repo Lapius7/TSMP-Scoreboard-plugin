@@ -23,6 +23,9 @@ final class Vars {
     private static final Kind[] BASIC = {Kind.BREAK, Kind.PLACE, Kind.LEVEL, Kind.MOVE, Kind.TIME};
     private static final Kind[] RANGE = {Kind.BREAK, Kind.PLACE, Kind.LEVEL, Kind.MOVE};
 
+    /** 全体だけの項目(ゾーン・プロジェクトには無い)。 */
+    private static final List<String> GLOBAL = List.of("playtime", "playtime:today", "playtime:session", "ping", "health", "kills", "deaths");
+
     private final TsmpPlugin pl;
     private final VarEval ev;
 
@@ -43,6 +46,7 @@ final class Vars {
         List<V> out = new ArrayList<>();
         // 基本
         for (Kind k : BASIC) add(out, "basic", kindName(k), l().str("vars.d-basic", "label", pl.kindLabel(k)), op);
+        for (String g : GLOBAL) add(out, "basic", g, pl.resolve(g).label(), op);
         // ブロック別(全体)
         List<V> blocks = new ArrayList<>();
         if (wild) {
@@ -78,6 +82,12 @@ final class Vars {
         for (Kind k : BASIC) {
             add(out, "rank", "top_name_1_" + kindName(k), l().str("vars.d-top-name", "label", pl.kindLabel(k)), op);
             add(out, "rank", "top_value_1_" + kindName(k), l().str("vars.d-top-value", "label", pl.kindLabel(k)), op);
+        }
+        for (String g : GLOBAL) {
+            String label = pl.resolve(g).label();
+            add(out, "rank", "rank_" + g, l().str("vars.d-rank", "label", label), op);
+            add(out, "rank", "top_name_1_" + g, l().str("vars.d-top-name", "label", label), op);
+            add(out, "rank", "top_value_1_" + g, l().str("vars.d-top-value", "label", label), op);
         }
         // 全体合計
         for (Kind k : BASIC) add(out, "total", "total_" + kindName(k), l().str("vars.d-total", "label", pl.kindLabel(k)), op);

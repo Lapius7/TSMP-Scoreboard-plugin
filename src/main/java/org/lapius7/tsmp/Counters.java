@@ -49,6 +49,17 @@ final class Counters {
     /** 起動時の読み込み用(dirty にしない)。 */
     void load(Metric m, UUID u, long v) { cell(m, u).v.add(v); }
 
+    /** 0 も含めて、記録の行があるか。 */
+    boolean has(Metric m, UUID u) {
+        var in = map.get(m);
+        return in != null && in.containsKey(u);
+    }
+
+    /** 今日以外の日別のプレイ時間を消す。 */
+    void dropOldDays(String today) {
+        map.keySet().removeIf(m -> m.kind() == Kind.PLAYTIME && m.sub().startsWith(Metric.DAY) && !m.sub().equals(Metric.DAY + today));
+    }
+
     long get(Metric m, UUID u) {
         var in = map.get(m);
         if (in == null) return 0;
@@ -109,7 +120,7 @@ final class Counters {
     /** 全体スコープで記録のあるブロック名(補完用)。 */
     java.util.Set<String> knownBlocks() {
         java.util.TreeSet<String> s = new java.util.TreeSet<>();
-        for (Metric m : map.keySet()) if (m.scope() == 'G' && !m.sub().equals(Metric.ALL)) s.add(m.sub());
+        for (Metric m : map.keySet()) if (m.scope() == 'G' && (m.kind() == Kind.BREAK || m.kind() == Kind.PLACE) && !m.sub().equals(Metric.ALL)) s.add(m.sub());
         return s;
     }
 

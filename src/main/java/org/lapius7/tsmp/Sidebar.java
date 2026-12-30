@@ -237,11 +237,11 @@ final class Sidebar implements Listener {
             for (int i = 0; i < n; i++) {
                 var e = rank.get(i);
                 lines.add(l.get("sidebar.row", Lang.p("rank", i + 1), Lang.p("name", pl.nameOf(e.uuid())),
-                        Lang.p("value", pl.value(m.kind(), e.value()))));
+                        Lang.c("value", pl.colored(m.kind(), e.value()))));
             }
-            int r = pl.counters().rank(m, me);
-            long mine = pl.counters().get(m, me);
-            lines.add(r == 0 ? noRecord(m, prj, pa) : l.get("sidebar.self", Lang.p("value", pl.value(m.kind(), mine)), Lang.p("rank", r)));
+            int r = pl.rankOf(m, me);
+            long mine = pl.valueOf(m, me);
+            lines.add(r == 0 ? noRecord(m, prj, pa) : l.get("sidebar.self", Lang.c("value", pl.colored(m.kind(), mine)), Lang.p("rank", r)));
             if (prog) {
                 String nm;
                 Progress.Info pi;
@@ -257,6 +257,8 @@ final class Sidebar implements Listener {
     /** 記録が無いとき、理由が分かるならその理由と次の操作を、分からなければ「記録なし」を返す。 */
     private Component noRecord(Metric m, Project prj, Area pa) {
         Lang l = pl.lang();
+        if (m.live()) return l.get("sidebar.self-wait");
+        if (m.kind() == Kind.DEATHS || m.kind() == Kind.KILLS) return l.get("sidebar.self-none-yet");
         if (m.scope() == 'P') {
             if (prj == null) return l.get("sidebar.why-gone");
             if (prj.created()) return l.get("sidebar.why-not-started", Lang.p("name", prj.name));

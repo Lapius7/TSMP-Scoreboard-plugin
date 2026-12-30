@@ -70,8 +70,8 @@ final class Items {
         List<Component> out = new ArrayList<>();
         for (Item it : items) {
             Metric m = it.spec().metric();
-            int r = pl.counters().rank(m, me);
-            out.add(l.get("multi.self", Lang.p("label", it.shown()), Lang.p("value", pl.value(m.kind(), pl.counters().get(m, me))),
+            int r = pl.rankOf(m, me);
+            out.add(l.get("multi.self", Lang.p("label", it.shown()), Lang.c("value", pl.colored(m.kind(), pl.valueOf(m, me))),
                     Lang.p("rank", r == 0 ? "-" : r)));
         }
         return out;
@@ -89,7 +89,7 @@ final class Items {
             if (n == 0) out.add(l.get("multi.empty"));
             for (int i = 0; i < n; i++) {
                 var e = rank.get(i);
-                out.add(l.get("sidebar.row", Lang.p("rank", i + 1), Lang.p("name", pl.nameOf(e.uuid())), Lang.p("value", pl.value(m.kind(), e.value()))));
+                out.add(l.get("sidebar.row", Lang.p("rank", i + 1), Lang.p("name", pl.nameOf(e.uuid())), Lang.c("value", pl.colored(m.kind(), e.value()))));
             }
         }
         return out;
@@ -131,6 +131,7 @@ final class Items {
         for (Item it : items) heads.add(it.shown());
         String[] rk = new String[n], nm = new String[n];
         String[][] vs = new String[n][k];
+        long[][] raw = new long[n][k];
         int rw = px("#"), nw = px(l.plain("multi.col-name-head"));
         int[] vw = new int[k];
         for (int j = 0; j < k; j++) vw[j] = px(heads.get(j));
@@ -142,7 +143,7 @@ final class Items {
             nw = Math.max(nw, px(nm[i]));
             for (int j = 0; j < k; j++) {
                 Item it = items.get(j);
-                vs[i][j] = pl.value(it.spec().metric().kind(), pl.counters().get(it.spec().metric(), u));
+                vs[i][j] = pl.value(it.spec().metric().kind(), raw[i][j] = pl.valueOf(it.spec().metric(), u));
                 vw[j] = Math.max(vw[j], px(vs[i][j]));
             }
         }
@@ -155,7 +156,7 @@ final class Items {
         for (int i = 0; i < n; i++) {
             Component r = l.get("multi.col-rank", Lang.p("v", pad(rk[i], rw, true))).append(Component.text(gap))
                     .append(l.get("multi.col-name", Lang.p("v", pad(nm[i], nw, false))));
-            for (int j = 0; j < k; j++) r = r.append(Component.text(gap)).append(l.get("multi.col-value", Lang.p("v", pad(vs[i][j], vw[j], true))));
+            for (int j = 0; j < k; j++) r = r.append(Component.text(gap)).append(l.get("multi.col-value", Lang.c("v", pl.tint(items.get(j).spec().metric().kind(), raw[i][j], pad(vs[i][j], vw[j], true)))));
             out.add(r);
         }
         return out;

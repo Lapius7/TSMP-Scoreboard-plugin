@@ -170,7 +170,7 @@ final class Boards {
             for (int i = 0; i < n; i++) {
                 var e = rank.get(i);
                 c = c.append(Component.newline()).append(l.get("board.row", Lang.p("rank", i + 1), Lang.p("name", pl.nameOf(e.uuid())),
-                        Lang.p("value", pl.value(s.metric().kind(), e.value()))));
+                        Lang.c("value", pl.colored(s.metric().kind(), e.value()))));
             }
             return c;
         }

@@ -39,6 +39,12 @@ sidebar:
     allow-personal-hide: true  # 各自が /tsmp sidebar off で隠せる
     announce: true         # 開始・終了を全員に知らせる(実行者名つき)
 
+# ping の表示。色は good-below 未満が緑、bad-from 以上が赤、間が黄(ms)
+ping:
+  interval-seconds: 3
+  good-below: 80
+  bad-from: 180
+
 # エリアの種別。count=数える操作(place/break/level/move)、progress=進捗の基準
 area-types:
   all:
