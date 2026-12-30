@@ -1,0 +1,132 @@
+# 前の版の既定の文(変わったものだけ)。lang.yml の文がこれと同じなら、手で直していないとみなして新しい既定を使う。
+top:
+  usage: <prefix><err>/tsmp top <項目> [ページ]
+block:
+  usage: <prefix><err>/tsmp block <ブロック名> [placed]
+zone:
+  not-found: '<prefix><err>ゾーン <name> が見つかりません。<dim>あるゾーン: <list> / 作成は /tsmp zone create <名前>'
+project:
+  not-found: '<prefix><err>プロジェクト <name> が見つかりません。<dim>あるプロジェクト: <list> / 作成は /tsmp project create <名前>'
+  range-no-selection: <prefix><err>範囲が未選択です。棒で pos1・pos2 を指定するか、座標 6 つを入力してください。<dim>/tsmp project area <name> add [種別] [x1 y1 z1 x2 y2 z2]
+log:
+  usage: <prefix><err>/tsmp log <lookup|rollback|confirm|cancel|stats> [p:名前] [z:ゾーン] [t:1h] [r:半径]
+  need-scope: <prefix><err>p:名前・z:ゾーン・r:半径 のいずれかを指定してください。
+spec:
+  no-project: '<prefix><err>項目の指定にあるプロジェクト <name> がありません。<dim>あるプロジェクト: <list> / 作成は /tsmp project create <名前>'
+  no-zone: '<prefix><err>項目の指定にあるゾーン <name> がありません。<dim>あるゾーン: <list> / 作成は /tsmp zone create <名前>'
+edit:
+  no-broadcast: <prefix><err>全員向けサイドバーは表示していません。<dim>先に /tsmp sidebar all <項目>
+  none-yet: <prefix><err>サイドバーの項目がまだありません。<dim>/tsmp sidebar <項目,項目…>
+ui:
+  help-hint: ' <dim>詳しくは <hi>/tsmp help <コマンド> <dim>(例: /tsmp help board)'
+menu:
+  foot-sidebar: ' <dim>例: <hi>/tsmp sidebar 活動時間 <dim>(項目を , でつなぐと複数表示: 活動時間,移動距離)'
+  foot-project: ' <dim>範囲を決めずに開始はできません。サーバー全体を数えるときだけ <hi>create <名前> --all'
+  foot-import: ' <dim>取り込む前に内容を確認でき、DB は自動でバックアップします。同じ元は 2 回取り込めません。取り消しは <hi>/tsmp import undo <元>'
+  sidebar:
+  - 項目を選ぶ|活動時間|オンラインで動いていた時間の累計(止まって2分を超えた分は除く)|{p}活動時間|run|tsmp.use
+  - 項目を選ぶ|移動距離|歩く・走る・泳ぐ・飛ぶで動いた距離(乗り物・テレポートは除く)|{p}移動距離|run|tsmp.use
+  - 項目を選ぶ|掘った数|壊したブロックの数|{p}掘った数|run|tsmp.use
+  - 項目を選ぶ|置いた数|置いたブロックの数|{p}置いた数|run|tsmp.use
+  - 項目を選ぶ|整地数|整地の対象を壊した数|{p}整地数|run|tsmp.use
+  - 項目を選ぶ|今回の作業|いまログインしてからの記録(自分だけ)|{p}今回|run|tsmp.use
+  - そのほか|消す|サイドバーを消す|{p}消す|run|tsmp.use
+  - そのほか|編集|項目を複数にする・並べ替え・タイトル変更|{p}edit |suggest|tsmp.use
+  - そのほか|全員に見せる|全員のサイドバーに同じ項目を出す|/tsmp sidebar all |suggest|tsmp.sidebar.all
+  top:
+  - 項目を選ぶ|活動時間|動いていた時間の順位|/tsmp top 活動時間|run|tsmp.use
+  - 項目を選ぶ|移動距離|動いた距離の順位|/tsmp top 移動距離|run|tsmp.use
+  - 項目を選ぶ|掘った数|壊した数の順位|/tsmp top 掘った数|run|tsmp.use
+  - 項目を選ぶ|置いた数|置いた数の順位|/tsmp top 置いた数|run|tsmp.use
+  - 項目を選ぶ|整地数|整地の順位|/tsmp top 整地数|run|tsmp.use
+  project:
+  - 手順|① 作る|名前だけ決めて作る。まだ数えない|/tsmp project create |suggest|tsmp.project
+  - 手順|② 範囲を決める|棒で 2 点選んで範囲を足す(/tsmp wand)|/tsmp project area |suggest|tsmp.project
+  - 手順|③ 開始|開始してから数え始める|/tsmp project start |suggest|tsmp.project
+  - 手順|④ 途中経過|プロジェクトのランキング|/tsmp project top |suggest|tsmp.use
+  - 手順|⑤ 終了|数えるのをやめる(記録は残る)|/tsmp project end |suggest|tsmp.project
+  - そのほか|一覧|プロジェクトの一覧|/tsmp project list|run|tsmp.use
+  - そのほか|詳細・レポート|/tsmp project info <名前> / report <名前>|/tsmp project info |suggest|tsmp.use
+vars:
+  hint: ' <dim>名前をクリックで入力欄へ。/tsmp vars <変数名> で詳細、block.* のように * で絞り込み'
+cmd:
+  me:
+    u: /tsmp me [名前]
+  top:
+    u: /tsmp top <項目> [ページ]
+    d: 項目別ランキング(mined / placed / level / block.STONE など)
+  block:
+    u: /tsmp block <ブロック> [placed]
+  vars:
+    u: /tsmp vars [プレイヤー] [絞り込み] [ページ]
+  sidebar:
+    u: /tsmp sidebar [off|session|項目,項目…]
+  sidebar-edit:
+    u: /tsmp sidebar edit <操作> [値]
+    n: '操作: items <項目,…> / add <項目> / remove <番号> / move <番号> <先> / label <番号> <名前|reset> / title <文字|reset> / rows <数> / mode self|rank'
+  sidebar-all:
+    u: /tsmp sidebar all <項目,…> [タイトル] [world:W] [zone:Z] [rows:n] [mode:m]
+  sidebar-all-edit:
+    u: /tsmp sidebar all edit <操作> [値]
+  hud-edit:
+    u: /tsmp hud edit <操作> [値]
+    n: '操作: items <項目,…> / add <項目> / remove <番号> / move <番号> <先> / label <番号> <名前|reset> / reset'
+  board-info:
+    u: /tsmp board info <名前>
+  board-create:
+    u: /tsmp board create <名前> <項目,項目…> [行数]
+  board-edit:
+    u: /tsmp board edit <名前> <操作> [値]
+    n: '操作: items <項目,…> / add <項目> / remove <番号> / move <番号> <先> / label <番号> <名前|reset> / title <文字|reset> / rows <数> / mode rank|table / interval <秒|reset> / here / scale <0.25〜8> / bg <0〜255>'
+  board-clone:
+    u: /tsmp board clone <元の名前> <新しい名前>
+  board-remove:
+    u: /tsmp board remove <名前> [confirm]
+  zone-info:
+    u: /tsmp zone info <名前>
+  zone-create:
+    u: /tsmp zone create <名前> [種別] [x1 y1 z1 x2 y2 z2]
+  zone-redefine:
+    u: /tsmp zone redefine <名前> [x1 y1 z1 x2 y2 z2]
+  zone-type:
+    u: /tsmp zone type <名前> <種別>
+  zone-stats:
+    u: /tsmp zone stats <名前> [プレイヤー]
+  zone-top:
+    u: /tsmp zone top <名前> [種類] [ページ]
+  zone-tp:
+    u: /tsmp zone tp <名前>
+  zone-reset:
+    u: /tsmp zone reset <名前> confirm
+  zone-delete:
+    u: /tsmp zone delete <名前> confirm
+  project-create:
+    u: /tsmp project create <名前> [ゾーン] [--all]
+  project-start:
+    u: /tsmp project start <名前> [--all]
+  project-end:
+    u: /tsmp project end <名前>
+  project-info:
+    u: /tsmp project info <名前>
+  project-top:
+    u: /tsmp project top <名前> [種類] [ページ]
+  project-report:
+    u: /tsmp project report <名前>
+  project-reset:
+    u: /tsmp project reset <名前> confirm
+  project-delete:
+    u: /tsmp project delete <名前> confirm
+  project-area:
+    u: /tsmp project area <プロジェクト> <list|add|link|remove|all>
+  project-area-add:
+    u: /tsmp project area <プロジェクト> add [種別] [x1 y1 z1 x2 y2 z2]
+  project-area-link:
+    u: /tsmp project area <プロジェクト> link <ゾーン>
+  project-area-remove:
+    u: /tsmp project area <プロジェクト> remove <番号> confirm
+  log-lookup:
+    u: /tsmp log lookup [p:名前] [z:ゾーン] [t:1h] [r:半径] [ページ]
+  log-rollback:
+    u: /tsmp log rollback [p:名前] [z:ゾーン] [t:1h] [r:半径]
+  export:
+    u: /tsmp export [項目|all]

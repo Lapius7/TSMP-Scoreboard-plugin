@@ -45,6 +45,8 @@ final class Lang {
             }
         }
         y = YamlConfiguration.loadConfiguration(f);
+        var prev = plugin.getResource("lang-previous.yml");
+        if (prev != null) dropUnedited(y, YamlConfiguration.loadConfiguration(new InputStreamReader(prev, StandardCharsets.UTF_8)));
         var in = plugin.getResource("lang.yml");
         if (in != null) {
             YamlConfiguration def = YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
@@ -63,6 +65,13 @@ final class Lang {
             b.resolver(TagResolver.resolver(n, Tag.styling(c == null ? NamedTextColor.WHITE : c)));
         }
         styles = b.build();
+    }
+
+    /** 前の版の既定と同じままの文を外し、新しい既定が使われるようにする。手で直した文は残す。ファイルは書き換えない。 */
+    static void dropUnedited(YamlConfiguration cur, YamlConfiguration previous) {
+        for (String k : previous.getKeys(true)) {
+            if (!previous.isConfigurationSection(k) && previous.get(k).equals(cur.get(k))) cur.set(k, null);
+        }
     }
 
     TextColor color(String name) {

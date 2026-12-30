@@ -35,16 +35,16 @@ TSMP-Scoreboard は、プレイヤーが置いた・壊した・整地したブ�
 
 - **ランキング**: 設置・採掘・整地の合計と、ブロック種別ごとの順位を出します(`/tsmp top`、`/tsmp block`)。
 - **ゾーン**: 選択ツール(棒)または座標で、直方体の範囲を作ります。ゾーンごとに設置・破壊・整地の数を数えます。ゾーンには種別(全体・建築・整地・採掘)があり、数える操作を切り替えられます。
-- **進捗**: サイドバーと HUD に、ゾーンの進捗(%)と残りブロック数を出します。サイドバーの項目はその項目の種類で数え、`project.<名前>.break` なら壊した数を範囲の体積に対して出します。
+- **進捗**: サイドバーと HUD に、ゾーンの進捗(%)と残りブロック数を出します。サイドバーの項目はその項目の種類で数え、`project.<name>.break` なら壊した数を範囲の体積に対して出します。
 - **プロジェクト**: 期間を区切った集計で、数える範囲(レンジ)を自分で持ちます(開始・終了・リセット)。`/tsmp project area` で直方体を 1 つ以上足すと、その中だけを数えます(複数のレンジにまたがっても 1 回です)。参加者ごとに、置いた数・壊した数・活動時間を残します。範囲が 0 個のプロジェクトは何も数えないので、設定し忘れてサーバー全体を数えることはありません。全域を数えるには `--all` が必要です。項目 `time` はサーバー全体でも記録します(以前は空のままでした)。サイドバーで記録が無いときは「記録なし」だけでなく、理由(プロジェクト未開始・終了済み・範囲なし、`move` は `count.piston` が無効)と次の操作を出します。
 - **巻き戻しログ**: 誰が・いつ・どこで・何を置いた/壊したかを、SQLite に非同期で記録します。範囲・人・期間で検索でき、確認のうえで巻き戻せます(管理者のみ、1 回の件数に上限あり)。
 - **全員向けサイドバー**: 管理者が 1 つのランキングを全員のサイドバーに出せます。あとから入った人にも出ます(`/tsmp sidebar all`)。個人の設定は書き換えず、終わると元に戻ります。
 - **個人向けの表示**: ブロック種別ごとのセッション集計、自分だけのサイドバー、手持ちブロックの個数と範囲内の残りを出すボスバー・アクションバー。どれもプレイヤーごとにオン・オフできます。
-- **複数項目の表示**: サイドバー・ボード・HUD に、複数の項目を同時に出せます(`level,mined,block.STONE`)。ラベル(`iron=block.IRON_ORE`)と、`project.<名前>.break.IRON_ORE` のようなブロック指定も使えます。作り直さずに `edit` でその場で変えられます。
+- **複数項目の表示**: サイドバー・ボード・HUD に、複数の項目を同時に出せます(`level,mined,block.STONE`)。ラベル(`iron=block.IRON_ORE`)と、`project.<name>.break.IRON_ORE` のようなブロック指定も使えます。作り直さずに `edit` でその場で変えられます。
 - **ランキングボード**: ワールドに `TextDisplay` のボードを置けます。見出し・行数・並べ方・更新間隔・大きさ・背景をボードごとに変えられます。更新はチャンクが読み込まれているときだけです。
 - **チャットの画面**: 使い方のエラーには、使えるサブコマンドを 1 行ずつクリックできる形で、今ある名前を使った例つきで出します。`/tsmp help` はグループ分けとページ送りがあり、権限のないものは隠します。一覧は名前をクリックできる表で、危険な操作には `[確認する]` `[やめる]` のボタンが出ます。色と文面は `lang.yml` で変えられ、コンソールには色なしの文字で出します。
 - **PlaceholderAPI**: `%tsmp_...%` を提供します(任意の依存)。
-- **タブ補完**: 入力位置に合わせて、既存のプロジェクト・レンジ・ゾーン・ボード・項目・プレイヤー名を出します。`block.`・`placed.`・`project|zone.<名前>.break|place.` の後ろでは、記録のないブロックも含め、置けるブロックすべてを候補にします。`edit remove|move|label` には項目の番号が出ます。権限は位置ごとに確かめ、前方一致を先に、そのあと部分一致で並べます。キャッシュはしません。
+- **タブ補完**: 入力位置に合わせて、既存のプロジェクト・レンジ・ゾーン・ボード・項目・プレイヤー名を出します。`block.`・`placed.`・`project|zone.<name>.break|place.` の後ろでは、記録のないブロックも含め、置けるブロックすべてを候補にします。`edit remove|move|label` には項目の番号が出ます。権限は位置ごとに確かめ、前方一致を先に、そのあと部分一致で並べます。キャッシュはしません。
 - **わかりやすいエラー**: 存在しないプロジェクトやゾーンを指した項目には、そう伝えて作り方を示します。種類が違うときは使える種類を並べ、例には今ある項目を使います。
 - **CSV 出力**: ランキングを CSV に書き出します。
 - **不正集計の対策**: 同じブロックを短時間で「置いてすぐ壊す」「壊してすぐ置く」と、数から取り消します。ピストン・TNT・クリエイティブ・`/fill` は、それぞれ数えるかを設定で選べます。
@@ -57,55 +57,55 @@ Paper 26.3 と Java 25 が必要です。PlaceholderAPI は任意で、プレー
 
 1. [Releases](https://github.com/Lapius7/TSMP-Scoreboard-plugin/releases) から `tsmp-scoreboard-0.9.0.jar` を取り、`plugins/` に入れます。
 2. サーバーを再起動します。`plugins/TSMP-Scoreboard/` に `config.yml`・`lang.yml`・`tsmp.db` ができます。
-3. プロジェクトを作ります: `/tsmp project create <名前>`
-4. 範囲を足します。`/tsmp wand` で棒を受け取り、左クリックで 1 点目、右クリックで反対側の角を選んで `/tsmp project area <名前> add` を実行します。座標でも指定できます: `/tsmp project area <名前> add <ワールド|all> x1 y1 z1 x2 y2 z2`
-5. 数え始めます: `/tsmp project start <名前>`。`start` は、作成済みで範囲のあるプロジェクトにだけ使えます(`--all` なら全域)。
-6. 表示します: `/tsmp board create <id> project.<名前>.place,project.<名前>.break`。自分だけなら `/tsmp sidebar project.<名前>.place` です。
+3. プロジェクトを作ります: `/tsmp project create <name>`
+4. 範囲を足します。`/tsmp wand` で棒を受け取り、左クリックで 1 点目、右クリックで反対側の角を選んで `/tsmp project area <name> add` を実行します。座標でも指定できます: `/tsmp project area <name> add <world|all> x1 y1 z1 x2 y2 z2`
+5. 数え始めます: `/tsmp project start <name>`。`start` は、作成済みで範囲のあるプロジェクトにだけ使えます(`--all` なら全域)。
+6. 表示します: `/tsmp board create <id> project.<name>.place,project.<name>.break`。自分だけなら `/tsmp sidebar project.<name>.place` です。
 
 0.7.0 からの更新: DB は自動で移行します(スキーマ 5。`/tsmp import` の記録用の表が増えます)。移行した DB は 0.7.0 では開けないので、戻す可能性があれば先に `tsmp.db` を写しておいてください。`lang.yml` は新しい既定値に置き換わり、元のファイルは `lang.yml.old` に残ります。編集していた内容は手で戻してください。`time` の表示は `12h 34m` の形に変わります。
 
-0.4.0 からの更新は何もいりません。スキーマの変更はなく、ボードの `table` は描き方が変わるだけです。プロジェクト・ゾーンの範囲内でのブロック別の数(`project.<名前>.break.IRON_ORE`)は 0.4.0 から記録しています。0.4.0 より前の分は、これらの項目では 0 から数えます。
+0.4.0 からの更新は何もいりません。スキーマの変更はなく、ボードの `table` は描き方が変わるだけです。プロジェクト・ゾーンの範囲内でのブロック別の数(`project.<name>.break.IRON_ORE`)は 0.4.0 から記録しています。0.4.0 より前の分は、これらの項目では 0 から数えます。
 
 0.4.x からの更新: DB の変更はありません。`lang.yml` は 0.5.0 の既定値(`vars` の文言が増えます)に置き換わり、元のファイルは `lang.yml.old` に残ります。編集していた内容は手で戻してください。
 
-0.3.0 からの更新: DB は自動で移行します(スキーマ 4。ボードに見出し・並べ方・更新間隔・大きさ・背景の列が増えるだけで、既存のボードとプロジェクトはそのまま動き、実行中のプロジェクトも数え続けます)。`project start <名前>` は、無いプロジェクトを作らなくなりました。先に `project create` を使ってください。`lang.yml` は 0.4.0 の既定値に置き換わり、元のファイルは `lang.yml.old` に残ります。
+0.3.0 からの更新: DB は自動で移行します(スキーマ 4。ボードに見出し・並べ方・更新間隔・大きさ・背景の列が増えるだけで、既存のボードとプロジェクトはそのまま動き、実行中のプロジェクトも数え続けます)。`project start <name>` は、無いプロジェクトを作らなくなりました。先に `project create` を使ってください。`lang.yml` は 0.4.0 の既定値に置き換わり、元のファイルは `lang.yml.old` に残ります。
 
-0.1.0 からの更新は自動です。0.3.0 から、`area` コマンドと `area.<名前>.<種類>` の項目指定は `zone` に、`log` の `a:` と `sidebar all` の `area:` は `z:` と `zone:` に変わり、旧名は使えません(権限 `tsmp.area` と設定キー `area-types` は変わりません)。古い `lang.yml` は `lang.yml.old` に改名され、新しい既定値で作り直されます。編集していた内容は手で戻してください。ゾーンに結び付けていたプロジェクトはそのゾーンを範囲として引き継ぎ、全域を数えていたプロジェクトは全域のままです。戻せるように、先に `tsmp.db` をコピーしておくと安心です。
+0.1.0 からの更新は自動です。0.3.0 から、`area` コマンドと `area.<name>.<kind>` の項目指定は `zone` に、`log` の `a:` と `sidebar all` の `area:` は `z:` と `zone:` に変わり、旧名は使えません(権限 `tsmp.area` と設定キー `area-types` は変わりません)。古い `lang.yml` は `lang.yml.old` に改名され、新しい既定値で作り直されます。編集していた内容は手で戻してください。ゾーンに結び付けていたプロジェクトはそのゾーンを範囲として引き継ぎ、全域を数えていたプロジェクトは全域のままです。戻せるように、先に `tsmp.db` をコピーしておくと安心です。
 
 > [!NOTE]
 > テストは、Paper 26.3 のテスト鯖で、擬似プレイヤーから本物のブロックイベントを発火して行いました([テスト](#テスト)を参照)。0.9.0 のサイドバーと項目の補完は、26.3 の公式クライアントでも確かめました。HUD は組み立てた文字列だけを確かめています。
 
 ## コマンド
 
-`/tsmp`(別名 `/tsmpscore`)。`/tsmp help [ページ]` で、使えるコマンドだけが出ます。`/tsmp help <コマンド>` で個別の詳細が見られ、引数が足りない・違うときは、使えるサブコマンドを 1 行ずつクリックできる形で出します。危険な操作には `confirm` が必要です(チャットには `[確認する]` `[やめる]` のボタンが出ます)。`<>` は必須、`[]` は省略できます。
+`/tsmp`(別名 `/tsmpscore`)。`/tsmp help [page]` で、使えるコマンドだけが出ます。`/tsmp help <command>` で個別の詳細が見られ、引数が足りない・違うときは、使えるサブコマンドを 1 行ずつクリックできる形で出します。危険な操作には `confirm` が必要です(チャットには `[確認する]` `[やめる]` のボタンが出ます)。`<>` は必須、`[]` は省略できます。
 
 | コマンド | 権限 | 内容 |
 |---|---|---|
-| `/tsmp me [プレイヤー]` | `tsmp.use`(全員) | 自分(または指定した人)の統計 |
-| `/tsmp top <項目> [ページ]` | `tsmp.use` | 項目別ランキング(`mined`、`placed`、`level`、`move`、`time`、`playtime`、`ping`、`kills`、`deaths`、`health`、`block.STONE`、`placed.STONE`、`zone.<名前>.<種類>`、`project.<名前>.<種類>`) |
-| `/tsmp block <ブロック>` | `tsmp.use` | 1 種類のブロックのランキング |
+| `/tsmp me [player]` | `tsmp.use`(全員) | 自分(または指定した人)の統計 |
+| `/tsmp top <metric> [page]` | `tsmp.use` | 項目別ランキング(`mined`、`placed`、`level`、`move`、`time`、`playtime`、`ping`、`kills`、`deaths`、`health`、`block.STONE`、`placed.STONE`、`zone.<name>.<kind>`、`project.<name>.<kind>`) |
+| `/tsmp block <block>` | `tsmp.use` | 1 種類のブロックのランキング |
 | `/tsmp session [reset]` | `tsmp.use` | 今回の作業をブロック別に集計(自分だけに表示) |
-| `/tsmp sidebar [off\|session\|<項目,項目…>]` | `tsmp.use` | 自分だけのサイドバーを切り替え。項目はコンマ区切り(`level,mined`、`playtime,ping`) |
-| `/tsmp sidebar edit <操作> [値]` | `tsmp.use` | 自分のサイドバーをその場で変える: `items`・`add`・`remove`・`move`・`label`・`title`・`rows`・`mode`(`self` = 項目ごとに自分の値と順位、`rank` = 項目ごとの上位表) |
-| `/tsmp sidebar all <項目,項目…> [タイトル] [world:<名前>] [zone:<名前>] [rows:<数>] [mode:<並べ方>]` / `sidebar all edit <操作>` / `sidebar all off` | `tsmp.sidebar.all`(OP) | ランキングを全員のサイドバーに出す、その場で変える、止める |
+| `/tsmp sidebar [off\|session\|<metric,metric...>]` | `tsmp.use` | 自分だけのサイドバーを切り替え。項目はコンマ区切り(`level,mined`、`playtime,ping`) |
+| `/tsmp sidebar edit <action> [value]` | `tsmp.use` | 自分のサイドバーをその場で変える: `items`・`add`・`remove`・`move`・`label`・`title`・`rows`・`mode`(`self` = 項目ごとに自分の値と順位、`rank` = 項目ごとの上位表) |
+| `/tsmp sidebar all <metric,metric...> [title] [world:<name>] [zone:<name>] [rows:<count>] [mode:<mode>]` / `sidebar all edit <action>` / `sidebar all off` | `tsmp.sidebar.all`(OP) | ランキングを全員のサイドバーに出す、その場で変える、止める |
 | `/tsmp hud [off\|actionbar\|bossbar]` | `tsmp.use` | 手持ちの個数と、ゾーンの残りを表示 |
-| `/tsmp hud edit <操作>` / `hud edit reset` | `tsmp.use` | HUD に複数の項目を出す(`items`・`add`・`remove`・`move`・`label`) |
-| `/tsmp zone list\|types\|info\|progress\|stats\|top\|inside <名前>` | `tsmp.use` | ゾーンの閲覧 |
-| `/tsmp zone create\|redefine\|type\|tp\|reset\|delete <名前>` | `tsmp.area`(OP) | ゾーンの管理(選択は `pos1` / `pos2` / `wand`) |
-| `/tsmp project list\|info\|top\|report [名前]` | `tsmp.use` | プロジェクトの閲覧 |
-| `/tsmp project create <名前>` | `tsmp.project`(OP) | プロジェクトを作る。まだ数えません |
-| `/tsmp project start <名前> [ゾーン\|--all]` | `tsmp.project`(OP) | 作成済みで範囲のあるプロジェクトの集計を始める(終了済みなら再開)。無いプロジェクトはヒントつきのエラー。`ゾーン` で既存のゾーンを紐づけ、`--all` で全域を数える |
-| `/tsmp project area <名前> list\|add\|link\|remove\|all` | `tsmp.project`(OP) | プロジェクトの範囲の管理。`add` で直方体を足す(棒または座標)、`link` で既存ゾーンを紐づけ、`remove <範囲> confirm`、`all on\|off` |
-| `/tsmp project end\|reset\|delete <名前>` | `tsmp.project`(OP) | 終了・リセット・削除(`reset`・`delete` は `confirm` が必要) |
-| `/tsmp log lookup [p:<名前>] [z:<ゾーン>] [t:<1h>] [r:<半径>]` | `tsmp.log`(OP) | ブロックログの検索 |
-| `/tsmp log rollback <同じ条件>` のあと `/tsmp log confirm` | `tsmp.rollback`(OP) | 巻き戻し(確認は 30 秒以内。中止は `/tsmp log cancel`) |
-| `/tsmp board list\|info <名前>` | `tsmp.use` | ボードの一覧、または 1 つの設定の表示 |
-| `/tsmp board create <名前> <項目,項目…> [行数]` | `tsmp.board`(OP) | いまの位置にボードを作る |
-| `/tsmp board edit <名前> <操作> [値]` | `tsmp.board`(OP) | ボードをその場で変える: `items`・`add`・`remove`・`move`・`label`・`title`・`rows`・`mode`(`rank` / `table`)・`interval`・`scale`・`bg`・`here` |
-| `/tsmp board clone <名前> <新しい名前>` / `remove <名前>` / `move <名前>` / `refresh` | `tsmp.board`(OP) | 複製、削除(確認つき)、自分の位置へ移動、再描画 |
-| `/tsmp vars [プレイヤー] [絞り込み] [ページ]`(別名 `placeholders`) | `tsmp.use`、他人は `tsmp.vars.others`(OP) | `%tsmp_…%` の変数を、説明と現在値つきで分類して一覧表示(基本・ブロック別・ゾーン・プロジェクト・順位・全体合計・今回の作業)。絞り込みはグループ名・名前の一部・ゾーン名・プロジェクト名・`block.*` のような `*` つきの指定で、`*` つきなら値が 0 のブロックも出ます。名前をクリックすると入力欄に入り、ホバーで使える場所が分かります。`vars <変数名>` で 1 つの詳細(説明・上位3・PAPI 表記・コマンド例) |
-| `/tsmp vars export [プレイヤー]` | `tsmp.export`(OP) | 変数一覧を CSV で書き出し |
-| `/tsmp export [項目\|all]` | `tsmp.export`(OP) | `plugins/TSMP-Scoreboard/exports/` に CSV を書き出し |
+| `/tsmp hud edit <action>` / `hud edit reset` | `tsmp.use` | HUD に複数の項目を出す(`items`・`add`・`remove`・`move`・`label`) |
+| `/tsmp zone list\|types\|info\|progress\|stats\|top\|inside <name>` | `tsmp.use` | ゾーンの閲覧 |
+| `/tsmp zone create\|redefine\|type\|tp\|reset\|delete <name>` | `tsmp.area`(OP) | ゾーンの管理(選択は `pos1` / `pos2` / `wand`) |
+| `/tsmp project list\|info\|top\|report [name]` | `tsmp.use` | プロジェクトの閲覧 |
+| `/tsmp project create <name>` | `tsmp.project`(OP) | プロジェクトを作る。まだ数えません |
+| `/tsmp project start <name> [zone\|--all]` | `tsmp.project`(OP) | 作成済みで範囲のあるプロジェクトの集計を始める(終了済みなら再開)。無いプロジェクトはヒントつきのエラー。`ゾーン` で既存のゾーンを紐づけ、`--all` で全域を数える |
+| `/tsmp project area <name> list\|add\|link\|remove\|all` | `tsmp.project`(OP) | プロジェクトの範囲の管理。`add` で直方体を足す(棒または座標)、`link` で既存ゾーンを紐づけ、`remove <range> confirm`、`all on\|off` |
+| `/tsmp project end\|reset\|delete <name>` | `tsmp.project`(OP) | 終了・リセット・削除(`reset`・`delete` は `confirm` が必要) |
+| `/tsmp log lookup [p:<name>] [z:<zone>] [t:<1h>] [r:<radius>]` | `tsmp.log`(OP) | ブロックログの検索 |
+| `/tsmp log rollback <same filters>` のあと `/tsmp log confirm` | `tsmp.rollback`(OP) | 巻き戻し(確認は 30 秒以内。中止は `/tsmp log cancel`) |
+| `/tsmp board list\|info <name>` | `tsmp.use` | ボードの一覧、または 1 つの設定の表示 |
+| `/tsmp board create <name> <metric,metric...> [rows]` | `tsmp.board`(OP) | いまの位置にボードを作る |
+| `/tsmp board edit <name> <action> [value]` | `tsmp.board`(OP) | ボードをその場で変える: `items`・`add`・`remove`・`move`・`label`・`title`・`rows`・`mode`(`rank` / `table`)・`interval`・`scale`・`bg`・`here` |
+| `/tsmp board clone <name> <new-name>` / `remove <name>` / `move <name>` / `refresh` | `tsmp.board`(OP) | 複製、削除(確認つき)、自分の位置へ移動、再描画 |
+| `/tsmp vars [player] [filter] [page]`(別名 `placeholders`) | `tsmp.use`、他人は `tsmp.vars.others`(OP) | `%tsmp_…%` の変数を、説明と現在値つきで分類して一覧表示(基本・ブロック別・ゾーン・プロジェクト・順位・全体合計・今回の作業)。絞り込みはグループ名・名前の一部・ゾーン名・プロジェクト名・`block.*` のような `*` つきの指定で、`*` つきなら値が 0 のブロックも出ます。名前をクリックすると入力欄に入り、ホバーで使える場所が分かります。`vars <variable>` で 1 つの詳細(説明・上位3・PAPI 表記・コマンド例) |
+| `/tsmp vars export [player]` | `tsmp.export`(OP) | 変数一覧を CSV で書き出し |
+| `/tsmp export [metric\|all]` | `tsmp.export`(OP) | `plugins/TSMP-Scoreboard/exports/` に CSV を書き出し |
 | `/tsmp import <plan\|vanilla\|confirm\|cancel\|undo\|status>` | `tsmp.import`(OP) | 過去データの取り込み(プレビュー・バックアップ・取り消し) |
 | `/tsmp reload` / `/tsmp status` | `tsmp.reload`(OP) | 設定と lang の再読み込み、内部状態の表示 |
 
@@ -115,7 +115,7 @@ Paper 26.3 と Java 25 が必要です。PlaceholderAPI は任意で、プレー
 
 引数なしの `/tsmp` は、すべての機能へ届くクリック式のメニューを開きます(管理項目は権限のある人にだけ見えます)。`/tsmp sidebar`・`top`・`hud`・`zone`・`board`・`project` も、引数なしならエラーではなく専用のメニューか手順の案内を出します。`/tsmp admin` は管理ツールの一覧です。未知のサブコマンドには一番近いものを提案します。0.6.x までのコマンド名はすべてそのまま使えます。
 
-項目は従来の語に加えて平易な名前でも指定できます。`掘った数`/`mined`、`置いた数`/`placed`、`整地数`/`level`、`移動距離`/`move`、`活動時間`/`time`、`ピストン`/`piston`、`プレイ時間`/`playtime`、`キル数`/`kills`、`死亡数`/`deaths`、`体力`/`health`。`sidebar 消す`・`今回` は `off`・`session` と同じです。`top <ブロック>`(例 `top STONE`)で1種類のブロックのランキングを見られます。
+項目は従来の語に加えて平易な名前でも指定できます。`掘った数`/`mined`、`置いた数`/`placed`、`整地数`/`level`、`移動距離`/`move`、`活動時間`/`time`、`ピストン`/`piston`、`プレイ時間`/`playtime`、`キル数`/`kills`、`死亡数`/`deaths`、`体力`/`health`。`sidebar 消す`・`今回` は `off`・`session` と同じです。`top <block>`(例 `top STONE`)で1種類のブロックのランキングを見られます。
 
 ### 記録の仕様
 
@@ -133,29 +133,29 @@ Paper 26.3 と Java 25 が必要です。PlaceholderAPI は任意で、プレー
 
 ### プロジェクトと範囲
 
-プロジェクトが親で、数える直方体がその**範囲(レンジ)**です。範囲に名前はありません。`project area <名前> list` で `1.`、`2.` … の番号と大きさを一覧し、`add` では「計 N 箇所・合計 X ブロック」を返します。`remove <番号> confirm` で 1 つ消すと、後ろの番号が繰り上がります。範囲はゾーンではないので、`/tsmp zone` にも `zone.<名前>.<種類>` にも現れません。プロジェクト全体の数は `project.<名前>.<種類>` で見ます。`project area link <ゾーン>` で、既存のゾーンを範囲の 1 つとして足せます。そのゾーンを削除すると、プロジェクトからも外れます。
+プロジェクトが親で、数える直方体がその**範囲(レンジ)**です。範囲に名前はありません。`project area <name> list` で `1.`、`2.` … の番号と大きさを一覧し、`add` では「計 N 箇所・合計 X ブロック」を返します。`remove <number> confirm` で 1 つ消すと、後ろの番号が繰り上がります。範囲はゾーンではないので、`/tsmp zone` にも `zone.<name>.<kind>` にも現れません。プロジェクト全体の数は `project.<name>.<kind>` で見ます。`project area link <zone>` で、既存のゾーンを範囲の 1 つとして足せます。そのゾーンを削除すると、プロジェクトからも外れます。
 
 - 同じプロジェクトの範囲どうしは重ねられません。複数の範囲に入るブロックも 1 回しか数えません。
 - 終了したプロジェクトは編集できません。もう一度 `project start` すると再開します。
 - `project start`・`project area`・`reset`・`delete`・範囲の削除は、引数が足りない・違うときに使い方と例を出し、プロジェクト・範囲・ゾーンの名前を補完します。
-- 項目の書き方は変わりません: `project.<名前>.place`、`zone.<名前>.break` など。
+- 項目の書き方は変わりません: `project.<name>.place`、`zone.<name>.break` など。
 
 ### 複数項目と `edit`
 
-項目はコンマで区切ります: `/tsmp board create hall level,mined,block.IRON_ORE`、`/tsmp sidebar level,mined`、`/tsmp sidebar all level,mined`。上限は `display.max-items`(既定 5、最大 8)です。ラベルは `=` の前に書きます(`iron=block.IRON_ORE`)。ブロック指定は最後にブロック名を足します(`project.<名前>.break.IRON_ORE`、`zone.<名前>.place.STONE`)。
+項目はコンマで区切ります: `/tsmp board create hall level,mined,block.IRON_ORE`、`/tsmp sidebar level,mined`、`/tsmp sidebar all level,mined`。上限は `display.max-items`(既定 5、最大 8)です。ラベルは `=` の前に書きます(`iron=block.IRON_ORE`)。ブロック指定は最後にブロック名を足します(`project.<name>.break.IRON_ORE`、`zone.<name>.place.STONE`)。
 
 - **ボード**: `rank` は項目ごとのランキングを縦に並べ、`table` は 1 人 1 行で項目を横に並べて最初の項目で順位を付けます。項目が 1 つなら従来どおりです。
 - **サイドバー**: `self`(複数項目の既定)は項目ごとに自分の値と順位を出し、`rank` は項目ごとの上位表を出します。項目が 1 つなら従来どおりのランキングです。
 - **HUD**: 項目ごとに自分の値を出します。
-- `edit` の操作: `items <a,b>`・`add <項目>`・`remove <番号|ラベル|項目>`・`move <項目> <位置>`・`label <番号> <ラベル|reset>`・`title <文字|reset>`・`rows <数>`・`mode <並べ方>`。ボードはさらに `interval <秒>`・`scale <数>`・`bg <0〜255>`・`here` が使えます。変更はすぐ反映され、保存されます。最後の 1 項目は外せません。
+- `edit` の操作: `items <a,b>`・`add <metric>`・`remove <number|label|metric>`・`move <metric> <position>`・`label <number> <label|reset>`・`title <text|reset>`・`rows <count>`・`mode <mode>`。ボードはさらに `interval <seconds>`・`scale <count>`・`bg <0-255>`・`here` が使えます。変更はすぐ反映され、保存されます。最後の 1 項目は外せません。
 
 ### 全員向けサイドバー
 
-`/tsmp sidebar all <項目,項目…> [タイトル] [world:<名前>] [zone:<名前>] [rows:<数>] [mode:<並べ方>]` で、ランキングを全員のサイドバーに出します。あとから入った人にも出ます。`/tsmp sidebar all off` で終わります。もう一度 `sidebar all` を実行すると置き換わります。
+`/tsmp sidebar all <metric,metric...> [title] [world:<name>] [zone:<name>] [rows:<count>] [mode:<mode>]` で、ランキングを全員のサイドバーに出します。あとから入った人にも出ます。`/tsmp sidebar all off` で終わります。もう一度 `sidebar all` を実行すると置き換わります。
 
 - 個人の設定は書き換えません。放送中の `/tsmp sidebar off` は、その人の放送だけを隠します。放送が終わると、その人のサイドバーに戻ります。
 - `sidebar.all.persist`(既定 on)で再起動後も続け、`sidebar.all.allow-personal-hide`(既定 on)で各自が隠せるかを選び、`sidebar.all.announce`(既定 on)で開始と終了を、実行者の名前つきで全員に知らせます。
-- `/tsmp sidebar all edit <操作>` で、放送を止めずにその場で変えられます。
+- `/tsmp sidebar all edit <action>` で、放送を止めずにその場で変えられます。
 
 ### ゾーンの種別
 
@@ -200,9 +200,9 @@ PlaceholderAPI が必要です。識別子は `tsmp`、`<spec>` は `/tsmp top` 
 | `%tsmp_rank_<spec>%` | プレイヤーの順位(なければ `-`) |
 | `%tsmp_top_name_<n>_<spec>%` / `%tsmp_top_value_<n>_<spec>%` | `n` 位の名前と値 |
 | `%tsmp_label_<spec>%` | 項目の表示名 |
-| `%tsmp_progress_<ゾーン>%` / `remaining_<ゾーン>` | 進捗(%)、残りブロック数 |
+| `%tsmp_progress_<zone>%` / `remaining_<zone>` | 進捗(%)、残りブロック数 |
 | `%tsmp_zone%` / `%tsmp_zone_type%` / `%tsmp_project%` | いるゾーン、その種別、進行中のプロジェクト |
-| `%tsmp_total_<項目>%` | 項目のサーバー全体の合計 |
+| `%tsmp_total_<metric>%` | 項目のサーバー全体の合計 |
 | `%tsmp_session_break%` / `%tsmp_session_place%` | 今回の作業の合計 |
 
 ## 設定
@@ -244,7 +244,7 @@ PlaceholderAPI が必要です。識別子は `tsmp`、`<spec>` は `/tsmp top` 
 
 0.1.0 で行った 93 項目(集計、水増し対策、ゾーン、ログと巻き戻し、ボード、HUD の文字列)は、このリリースでは再実行していません。
 
-0.6.0 の変更は、同じテスト鯖で手作業で確かめました(0.5.0 の自動テストは再実行していません)。確かめたのは、全ブロックの補完(50 件が約 4ms、`project.<名前>.break.D` で DIRT が出る)、`edit` の新しい補完、破壊的コマンドの確認、進捗の修正(0.5.0 で再現し、0.6.0 で直り、再起動後も正しい値)です。
+0.6.0 の変更は、同じテスト鯖で手作業で確かめました(0.5.0 の自動テストは再実行していません)。確かめたのは、全ブロックの補完(50 件が約 4ms、`project.<name>.break.D` で DIRT が出る)、`edit` の新しい補完、破壊的コマンドの確認、進捗の修正(0.5.0 で再現し、0.6.0 で直り、再起動後も正しい値)です。
 
 **未検証のもの**:
 

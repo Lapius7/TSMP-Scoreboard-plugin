@@ -82,12 +82,12 @@ Upgrading from 0.1.0 is automatic. A project that was tied to an area keeps that
 | Command | Permission | What it does |
 |---|---|---|
 | `/tsmp me [player]` | `tsmp.use` (everyone) | Your totals, or another player's |
-| `/tsmp top <item> [page]` | `tsmp.use` | Ranking by item (`mined`, `placed`, `level`, `move`, `time`, `playtime`, `ping`, `kills`, `deaths`, `health`, `block.STONE`, `placed.STONE`, `zone.<name>.<kind>`, `project.<name>.<kind>`) |
+| `/tsmp top <metric> [page]` | `tsmp.use` | Ranking by item (`mined`, `placed`, `level`, `move`, `time`, `playtime`, `ping`, `kills`, `deaths`, `health`, `block.STONE`, `placed.STONE`, `zone.<name>.<kind>`, `project.<name>.<kind>`) |
 | `/tsmp block <block>` | `tsmp.use` | Ranking for one block type |
 | `/tsmp session [reset]` | `tsmp.use` | This session's work by block type (shown only to you) |
-| `/tsmp sidebar [off\|session\|<items>]` | `tsmp.use` | Toggle your private sidebar; `<items>` is comma-separated (`level,mined`, `playtime,ping`) |
+| `/tsmp sidebar [off\|session\|<metric,metric...>]` | `tsmp.use` | Toggle your private sidebar; `<metric,metric...>` is comma-separated (`level,mined`, `playtime,ping`) |
 | `/tsmp sidebar edit <op> [value]` | `tsmp.use` | Change your sidebar in place: `items`, `add`, `remove`, `move`, `label`, `title`, `rows`, `mode` (`self` = my value and rank per item, `rank` = a top list per item) |
-| `/tsmp sidebar all <items> [title] [world:<name>] [zone:<name>] [rows:<n>] [mode:<mode>]` / `sidebar all edit <op>` / `sidebar all off` | `tsmp.sidebar.all` (OP) | Show rankings on everyone's sidebar, change them in place, or stop |
+| `/tsmp sidebar all <metric,metric...> [title] [world:<name>] [zone:<name>] [rows:<n>] [mode:<mode>]` / `sidebar all edit <op>` / `sidebar all off` | `tsmp.sidebar.all` (OP) | Show rankings on everyone's sidebar, change them in place, or stop |
 | `/tsmp hud [off\|actionbar\|bossbar]` | `tsmp.use` | Held block count and remaining amount in the zone |
 | `/tsmp hud edit <op>` / `hud edit reset` | `tsmp.use` | Show several items on the HUD (`items`, `add`, `remove`, `move`, `label`) |
 | `/tsmp zone list\|types\|info\|progress\|stats\|top\|inside <name>` | `tsmp.use` | Look at zones |
@@ -100,7 +100,7 @@ Upgrading from 0.1.0 is automatic. A project that was tied to an area keeps that
 | `/tsmp log lookup [p:<name>] [z:<zone>] [t:<1h>] [r:<radius>]` | `tsmp.log` (OP) | Search the block log |
 | `/tsmp log rollback <same filters>` then `/tsmp log confirm` | `tsmp.rollback` (OP) | Roll back changes (30 second confirmation, `/tsmp log cancel` to abort) |
 | `/tsmp board list\|info <name>` | `tsmp.use` | List boards, or show one board's settings |
-| `/tsmp board create <name> <items> [rows]` | `tsmp.board` (OP) | Create a board at your position; `<items>` is comma-separated |
+| `/tsmp board create <name> <metric,metric...> [rows]` | `tsmp.board` (OP) | Create a board at your position; `<metric,metric...>` is comma-separated |
 | `/tsmp board edit <name> <op> [value]` | `tsmp.board` (OP) | Change a board in place: `items`, `add`, `remove`, `move`, `label`, `title`, `rows`, `mode` (`rank` / `table`), `interval`, `scale`, `bg`, `here` |
 | `/tsmp board clone <name> <new>` / `remove <name>` / `move <name>` / `refresh` | `tsmp.board` (OP) | Duplicate, delete (with confirmation), move to you, redraw |
 | `/tsmp vars [player] [filter] [page]` (alias `placeholders`) | `tsmp.use`; other players: `tsmp.vars.others` (OP) | List the `%tsmp_…%` variables with description and current value, grouped (basic, per block, zones, projects, rank, totals, session). The filter is a group name, a partial name, a zone or project name, or a `*` pattern such as `block.*` (which also shows zero-valued blocks). Click a name to put it in the chat box; hover shows where it works. `vars <name>` shows one variable (description, top 3, PAPI form, command examples) |
@@ -147,11 +147,11 @@ Separate items with a comma: `/tsmp board create hall level,mined,block.IRON_ORE
 - **Boards**: `rank` stacks one ranking per item; `table` shows one row per player with the items side by side, sorted by the first item. One item behaves as before.
 - **Sidebar**: `self` (default for several items) shows your value and rank for each item; `rank` shows a top list per item. A single item is a plain ranking, as before.
 - **HUD**: shows your value for each item.
-- `edit` operations: `items <a,b>`, `add <item>`, `remove <number|label|item>`, `move <item> <position>`, `label <number> <label|reset>`, `title <text|reset>`, `rows <n>`, `mode <mode>`; boards also take `interval <seconds>`, `scale <n>`, `bg <0-255>` and `here`. Changes apply at once and are saved. The last item cannot be removed.
+- `edit` operations: `items <a,b>`, `add <metric>`, `remove <number|label|metric>`, `move <metric> <position>`, `label <number> <label|reset>`, `title <text|reset>`, `rows <n>`, `mode <mode>`; boards also take `interval <seconds>`, `scale <n>`, `bg <0-255>` and `here`. Changes apply at once and are saved. The last item cannot be removed.
 
 ### Broadcast sidebar
 
-`/tsmp sidebar all <items> [title] [world:<name>] [zone:<name>] [rows:<n>] [mode:<mode>]` shows rankings on every player's sidebar, and players who join later get it too. `/tsmp sidebar all off` ends it. A second `sidebar all` replaces the first.
+`/tsmp sidebar all <metric,metric...> [title] [world:<name>] [zone:<name>] [rows:<n>] [mode:<mode>]` shows rankings on every player's sidebar, and players who join later get it too. `/tsmp sidebar all off` ends it. A second `sidebar all` replaces the first.
 
 - A player's own setting is not changed. While the broadcast is on, `/tsmp sidebar off` hides only the broadcast for that player; when it ends, their own sidebar returns.
 - `sidebar.all.persist` (default on) keeps it across restarts, `sidebar.all.allow-personal-hide` (default on) lets players hide it for themselves, and `sidebar.all.announce` (default on) tells everyone who started or stopped it.
