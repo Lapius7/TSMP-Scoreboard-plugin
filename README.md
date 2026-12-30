@@ -55,12 +55,14 @@ TSMP-Scoreboard counts the blocks players place, break and level, per player, pe
 
 You need Paper 26.3 and Java 25. PlaceholderAPI is optional and only needed for the placeholders.
 
-1. Download `tsmp-scoreboard-0.7.0.jar` from the [Releases](https://github.com/Lapius7/TSMP-Scoreboard-plugin/releases) page and put it in `plugins/`.
+1. Download `tsmp-scoreboard-0.9.0.jar` from the [Releases](https://github.com/Lapius7/TSMP-Scoreboard-plugin/releases) page and put it in `plugins/`.
 2. Restart the server. `config.yml`, `lang.yml` and `tsmp.db` are created in `plugins/TSMP-Scoreboard/`.
 3. Create a project: `/tsmp project create <name>`.
 4. Give it a range: select two corners with `/tsmp wand` (left-click one corner, right-click the opposite one) (the selection is outlined with particles that only you can see) and run `/tsmp project area <name> add`, or pass coordinates: `/tsmp project area <name> add <world|all> x1 y1 z1 x2 y2 z2`.
 5. Start counting: `/tsmp project start <name>`. `start` only works on a created project that has a range (`--all` counts everywhere).
 6. Show it: `/tsmp board create <id> project.<name>.place,project.<name>.break`, or `/tsmp sidebar project.<name>.place` for yourself.
+
+Upgrading from 0.7.0: the database is migrated automatically (schema 5, which adds a table for `/tsmp import`). 0.7.0 cannot open a migrated database, so copy `tsmp.db` first if you want to be able to go back. `lang.yml` is replaced by the new defaults and the old file is kept as `lang.yml.old`; copy your edits back by hand. The `time` item is now shown as `12h 34m`.
 
 Upgrading from 0.4.0 needs nothing: there is no schema change, and the board `table` layout only changes how it is drawn. Counts per block inside a project or zone (`project.<name>.break.IRON_ORE`) are recorded from 0.4.0 on; anything played before 0.4.0 counts from 0 for those items.
 
@@ -71,7 +73,7 @@ Upgrading from 0.3.0: the database is migrated automatically (schema 4: boards g
 Upgrading from 0.1.0 is automatic. A project that was tied to an area keeps that zone as its range, and a project that covered everything keeps counting everything. From 0.3.0 the `area` command and `area.<name>.<kind>` specs are now `zone`, and `a:` in `log` filters and `area:` in `sidebar all` are now `z:` and `zone:`; the old names are gone. The permission `tsmp.area` is unchanged. An older `lang.yml` is renamed to `lang.yml.old` and replaced by the new defaults, so copy your edits back by hand. Take a copy of `tsmp.db` first if you want to be able to go back.
 
 > [!NOTE]
-> Everything was tested on a Paper 26.3 server with a test plugin that fires real block events through simulated players (see [Testing](#testing)). The sidebar and HUD were built and checked as text, but they have not been looked at on a real client.
+> Everything was tested on a Paper 26.3 server with a test plugin that fires real block events through simulated players (see [Testing](#testing)). The sidebar and item completion of 0.9.0 were also checked on the official 26.3 client. The HUD was checked as text only.
 
 ## Commands
 
@@ -237,7 +239,7 @@ For 0.6.0 the changes were checked by hand on the same test server (the 0.5.0 su
 **Not verified**:
 
 - The wand's particle outline and its restrictions (drop, containers, crafting) were built but never run: the simulated players cannot see particles or move items.
-- Rendering on a real client (chat clicks and hovers, sidebar, boss bar, action bar, wand clicks). No client library supports 26.3 yet, so these were checked only as the text and scoreboard lines the plugin builds.
+- Rendering of the boss bar, action bar and boards, and chat and wand clicks, on a real client. These were checked only as the text the plugin builds. The sidebar and item completion were checked on the official 26.3 client in 0.9.0.
 - Board columns: `TextDisplay` uses a proportional font, so columns cannot be exact. The `table` layout pads the name (left) and each value (right) with spaces sized from the default font's character widths, which lines columns up to within a few pixels; names with unusual characters or a resource pack that changes the font can still shift them. Your own values as one row per item exist in the sidebar (`self`).
 - Piston counting.
 - The start and stop announcement (`sidebar.all.announce`). The simulated players are not on the server's online list, so nobody received it in the test.
@@ -247,5 +249,5 @@ For 0.6.0 the changes were checked by hand on the same test server (the 0.5.0 su
 
 - Counts are the plugin's own records. The game's built-in statistics are used only for the first values of `playtime`, `kills` and `deaths`, and by `/tsmp import`.
 - For Bedrock players joining through Geyser, ping can read lower than it really is while Geyser's `forward-player-ping` is `false`.
-- Counting starts when the plugin is installed. Past activity is not imported.
+- Counting starts when the plugin is installed. To add earlier activity, use `/tsmp import`.
 - The block log can grow large. Set `log.retention-days` and `log.max-rows` to fit your disk.
