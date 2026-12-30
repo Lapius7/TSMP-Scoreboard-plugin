@@ -46,6 +46,67 @@ final class Importer {
         }
     }
 
+    /** 取り込みの記録と、集計への加算を、まとめて保存する(片方だけ残らないようにする)。 */
+    static void record(Connection c, String src, List<Item> items, long ts) throws SQLException {
+        c.setAutoCommit(false);
+        try (PreparedStatement ps = c.prepareStatement("INSERT INTO imports(src,uuid,kind,sub,amount,ts) VALUES(?,?,?,?,?,?)")) {
+            for (Item i : items) {
+                ps.setString(1, src);
+                ps.setString(2, i.uuid().toString());
+                ps.setString(3, i.kind().key);
+                ps.setString(4, i.sub());
+                ps.setLong(5, i.amount());
+                ps.setLong(6, ts);
+                ps.addBatch();
+            }
+            ps.executeBatch();
+            addStored(c, items, 1);
+            c.commit();
+        } catch (SQLException e) {
+            c.rollback();
+            throw e;
+        } finally { c.setAutoCommit(true); }
+    }
+
+    /** 取り込みの記録を消し、その分を集計から引いて、まとめて保存する。引いた分を返す。 */
+    static List<Item> unrecord(Connection c, String src) throws SQLException {
+        List<Item> items = new ArrayList<>();
+        c.setAutoCommit(false);
+        try (PreparedStatement q = c.prepareStatement("SELECT uuid,kind,sub,amount FROM imports WHERE src=?");
+             PreparedStatement del = c.prepareStatement("DELETE FROM imports WHERE src=?")) {
+            q.setString(1, src);
+            try (ResultSet r = q.executeQuery()) {
+                while (r.next()) {
+                    Kind k = Kind.of(r.getString(2));
+                    if (k != null) items.add(new Item(UUID.fromString(r.getString(1)), k, r.getString(3), r.getLong(4)));
+                }
+            }
+            del.setString(1, src);
+            del.executeUpdate();
+            addStored(c, items, -1);
+            c.commit();
+        } catch (SQLException e) {
+            c.rollback();
+            throw e;
+        } finally { c.setAutoCommit(true); }
+        return items;
+    }
+
+    private static void addStored(Connection c, List<Item> items, int sign) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("INSERT INTO counters(scope,sid,uuid,kind,sub,v) VALUES('G',0,?,?,?,MAX(0,?))"
+                + " ON CONFLICT(scope,sid,uuid,kind,sub) DO UPDATE SET v=MAX(0,v+?)")) {
+            for (Item i : items) {
+                ps.setString(1, i.uuid().toString());
+                ps.setString(2, i.kind().key);
+                ps.setString(3, i.sub());
+                ps.setLong(4, sign * i.amount());
+                ps.setLong(5, sign * i.amount());
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+    }
+
     /** Plan: セッションごとの (終了 − 開始 − AFK) を活動時間(ms)として合計する。before > 0 なら、それより前に終わったセッションだけ。 */
     static Source readPlan(Path db, long before) throws SQLException {
         if (!Files.isRegularFile(db)) throw new SQLException("Plan database not found: " + db);

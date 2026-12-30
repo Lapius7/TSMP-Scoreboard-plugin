@@ -80,4 +80,48 @@ class ImporterTest {
         try (var c = DriverManager.getConnection("jdbc:sqlite:" + plan(d))) { Importer.backup(c, to); }
         assertEquals(110_000, Importer.readPlan(to, 0).items().get(0).amount());
     }
+
+    @Test void recordAndUndoChangeCountersTogether(@TempDir Path d) throws Exception {
+        Path db = d.resolve("t.db");
+        Metric mined = Metric.global(Kind.BREAK), stone = new Metric('G', 0, Kind.BREAK, "STONE");
+        Counters c = new Counters();
+        c.add(mined, A, 40);
+        Store s = new Store(java.util.logging.Logger.getAnonymousLogger());
+        s.open(db);
+        s.flush(c.drainDirty(), "seed.test");
+        s.close();
+        var items = List.of(new Importer.Item(A, Kind.BREAK, Metric.ALL, 60), new Importer.Item(A, Kind.BREAK, "STONE", 60));
+        try (var con = DriverManager.getConnection("jdbc:sqlite:" + db)) {
+            Importer.record(con, "vanilla", items, 1);
+            assertThrows(java.sql.SQLException.class, () -> Importer.record(con, "vanilla", items, 2)); // 失敗したら集計も変わらない
+        }
+        Counters n = load(db);
+        assertEquals(100, n.get(mined, A));
+        assertEquals(60, n.get(stone, A));
+        try (var con = DriverManager.getConnection("jdbc:sqlite:" + db)) {
+            assertEquals(2, Importer.unrecord(con, "vanilla").size());
+            assertTrue(Importer.unrecord(con, "vanilla").isEmpty());
+        }
+        n = load(db);
+        assertEquals(40, n.get(mined, A));
+        assertEquals(0, n.get(stone, A));
+    }
+
+    private static Counters load(Path db) throws Exception {
+        Store s = new Store(java.util.logging.Logger.getAnonymousLogger());
+        s.open(db);
+        assertNotNull(s.loadMeta("seed.test"));
+        Counters n = new Counters();
+        s.loadCounters(n::load);
+        s.close();
+        return n;
+    }
+
+    @Test void droppedDayIsNotSavedAgain() {
+        Counters c = new Counters();
+        c.add(new Metric('G', 0, Kind.PLAYTIME, Metric.DAY + "2026-12-30"), A, 5);
+        c.add(Metric.global(Kind.PLAYTIME), A, 5);
+        c.dropOldDays("2026-12-31");
+        assertEquals(1, c.drainDirty().size());
+    }
 }

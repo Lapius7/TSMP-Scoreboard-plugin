@@ -70,13 +70,13 @@ final class ImportCmd {
         String src = a[0].toLowerCase(Locale.ROOT);
         long before = 0;
         for (int i = 1; i < a.length; i++) {
-            if (a[i].equalsIgnoreCase("--before") && i + 1 < a.length) {
-                try { before = LocalDate.parse(a[++i]).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(); }
-                catch (RuntimeException e) { l().send(s, "import.bad-date", Lang.p("value", a[i])); return; }
-            }
+            if (!src.equals(Importer.PLAN) || !a[i].equalsIgnoreCase("--before") || i + 1 == a.length) { l().send(s, "import.usage"); return; }
+            try { before = LocalDate.parse(a[++i]).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(); }
+            catch (RuntimeException e) { l().send(s, "import.bad-date", Lang.p("value", a[i])); return; }
         }
         final long bf = before;
         running = true;
+        pending.remove(key(s)); // 前のプレビューの確認待ちを、新しい内容と取り違えないため
         pl.store().flush(pl.counters().drainDirty());
         Bukkit.getScheduler().runTaskAsynchronously(pl, () -> {
             try {
@@ -108,7 +108,7 @@ final class ImportCmd {
         l().send(s, "import.head", Lang.p("src", l().plain("import.src-" + src)));
         l().send(s, "import.from", Lang.p("src", src.equals(Importer.PLAN) ? planDb().toString() : statsDir().toString()));
         List<Importer.Sum> sums = Importer.summarize(d);
-        if (sums.isEmpty()) { l().send(s, "import.empty"); return; }
+        if (d.isEmpty()) { l().send(s, "import.empty"); return; }
         for (Importer.Sum m : sums)
             l().send(s, "import.row", Lang.p("kind", pl.kindLabel(m.kind())), Lang.p("players", m.players()), Lang.p("total", pl.value(m.kind(), m.total())));
         long blocks = d.stream().filter(i -> i.kind() == Kind.BREAK && !i.sub().equals(Metric.ALL)).count();
@@ -122,9 +122,9 @@ final class ImportCmd {
     }
 
     private void confirm(CommandSender s) {
+        if (running) { l().send(s, "import.busy"); return; }
         Pending p = pending.remove(key(s));
         if (p == null || p.expires() < System.currentTimeMillis()) { l().send(s, "import.nothing"); return; }
-        if (running) { l().send(s, "import.busy"); return; }
         running = true;
         try {
             List<Importer.Item> d = deltasOf(p.source());
@@ -135,20 +135,11 @@ final class ImportCmd {
             long ts = System.currentTimeMillis();
             Map<UUID, String> nm = p.source().names();
             for (Importer.Item i : d) if (!pl.knowsPlayer(i.uuid()) && nm.containsKey(i.uuid())) pl.rememberName(i.uuid(), nm.get(i.uuid()));
-            // バックアップ → 取り込み記録の書き込みを、DB スレッドで順に実行。成功したときだけメモリへ足す
+            // バックアップ → 取り込み記録と集計の書き込みを、DB スレッドで順に実行。成功したときだけメモリへ足す
             pl.store().call(c -> {
                 try { Files.createDirectories(bak.getParent()); } catch (java.io.IOException e) { throw new java.sql.SQLException(e); }
                 Importer.backup(c, bak);
-                c.setAutoCommit(false);
-                try (var ps = c.prepareStatement("INSERT INTO imports(src,uuid,kind,sub,amount,ts) VALUES(?,?,?,?,?,?)")) {
-                    for (Importer.Item i : d) {
-                        ps.setString(1, p.src()); ps.setString(2, i.uuid().toString()); ps.setString(3, i.kind().key);
-                        ps.setString(4, i.sub()); ps.setLong(5, i.amount()); ps.setLong(6, ts);
-                        ps.addBatch();
-                    }
-                    ps.executeBatch();
-                    c.commit();
-                } catch (Exception e) { c.rollback(); throw e; } finally { c.setAutoCommit(true); }
+                Importer.record(c, p.src(), d, ts);
                 return null;
             }).whenComplete((x, err) -> Bukkit.getScheduler().runTask(pl, () -> {
                 running = false;
@@ -170,20 +161,7 @@ final class ImportCmd {
         if (running) { l().send(s, "import.busy"); return; }
         running = true;
         pl.store().flush(pl.counters().drainDirty());
-        pl.store().call(c -> {
-            List<Importer.Item> rows = new java.util.ArrayList<>();
-            try (var st = c.prepareStatement("SELECT uuid,kind,sub,amount FROM imports WHERE src=?")) {
-                st.setString(1, src);
-                try (var r = st.executeQuery()) {
-                    while (r.next()) {
-                        Kind k = Kind.of(r.getString(2));
-                        if (k != null) rows.add(new Importer.Item(UUID.fromString(r.getString(1)), k, r.getString(3), r.getLong(4)));
-                    }
-                }
-            }
-            try (var st = c.prepareStatement("DELETE FROM imports WHERE src=?")) { st.setString(1, src); st.executeUpdate(); }
-            return rows;
-        }).whenComplete((rows, err) -> Bukkit.getScheduler().runTask(pl, () -> {
+        pl.store().call(c -> Importer.unrecord(c, src)).whenComplete((rows, err) -> Bukkit.getScheduler().runTask(pl, () -> {
             running = false;
             if (err != null) { l().send(s, "import.error", Lang.p("error", String.valueOf(err.getMessage()))); return; }
             for (Importer.Item i : rows) pl.counters().add(new Metric('G', 0, i.kind(), i.sub()), i.uuid(), -i.amount());
@@ -200,8 +178,9 @@ final class ImportCmd {
             }
             return m;
         }).whenComplete((m, err) -> Bukkit.getScheduler().runTask(pl, () -> {
+            if (err != null) { l().send(s, "import.error", Lang.p("error", String.valueOf(err.getMessage()))); return; }
             l().send(s, "import.status-head");
-            if (err != null || m.isEmpty()) { l().send(s, "import.status-none"); return; }
+            if (m.isEmpty()) { l().send(s, "import.status-none"); return; }
             m.forEach((k, v) -> l().send(s, "import.status-row", Lang.p("src", k), Lang.p("rows", v[0]), Lang.p("when", pl.whenFull(v[1]))));
         }));
     }

@@ -57,7 +57,9 @@ final class Counters {
 
     /** 今日以外の日別のプレイ時間を消す。 */
     void dropOldDays(String today) {
-        map.keySet().removeIf(m -> m.kind() == Kind.PLAYTIME && m.sub().startsWith(Metric.DAY) && !m.sub().equals(Metric.DAY + today));
+        java.util.function.Predicate<Metric> old = m -> m.kind() == Kind.PLAYTIME && m.sub().startsWith(Metric.DAY) && !m.sub().equals(Metric.DAY + today);
+        map.keySet().removeIf(old);
+        dirtyQ.removeIf(c -> old.test(c.m)); // 保存待ちが残ると、消した行がまた書かれる
     }
 
     long get(Metric m, UUID u) {

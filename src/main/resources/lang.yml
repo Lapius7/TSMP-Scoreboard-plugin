@@ -276,6 +276,7 @@ import:
   bad-date: "<prefix><err>日付 <value> は読めません。<dim>例: 2026-12-01"
   error: "<prefix><err>取り込みに失敗: <error>"
   done: "<prefix><ok>取り込みました。<dim>(<src> / <rows> 件 / バックアップ <backup>)"
+  usage: "<prefix><err>/tsmp import plan [--before yyyy-MM-dd] / /tsmp import vanilla"
   undo-usage: "<prefix><err>/tsmp import undo <plan|vanilla>"
   undone: "<prefix><ok>取り込みを取り消しました。<dim>(<src> / <rows> 件)"
   status-head: "<prefix><head>取り込み済み"
@@ -430,7 +431,7 @@ menu:
     - "画面に出す|ボード|地面に置く表示板|/tsmp board|run|tsmp.use"
     - "範囲で数える|プロジェクト|期間と範囲を決めて数える|/tsmp project|run|tsmp.use"
     - "範囲で数える|ゾーン|場所を決めて数える|/tsmp zone|run|tsmp.use"
-    - "管理|管理メニュー|ログ・書き出し・再読み込みなど|/tsmp admin|run|tsmp.log,tsmp.rollback,tsmp.export,tsmp.reload,tsmp.area"
+    - "管理|管理メニュー|ログ・書き出し・再読み込みなど|/tsmp admin|run|tsmp.log,tsmp.rollback,tsmp.export,tsmp.reload,tsmp.area,tsmp.import"
   sidebar:
     - "項目を選ぶ|活動時間|オンラインで動いていた時間の累計(止まって2分を超えた分は除く)|{p}time|run|tsmp.use"
     - "項目を選ぶ|移動距離|歩く・走る・泳ぐ・飛ぶで動いた距離(乗り物・テレポートは除く)|{p}move|run|tsmp.use"

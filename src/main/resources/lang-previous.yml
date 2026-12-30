@@ -23,6 +23,16 @@ menu:
   foot-sidebar: ' <dim>例: <hi>/tsmp sidebar 活動時間 <dim>(項目を , でつなぐと複数表示: 活動時間,移動距離)'
   foot-project: ' <dim>範囲を決めずに開始はできません。サーバー全体を数えるときだけ <hi>create <名前> --all'
   foot-import: ' <dim>取り込む前に内容を確認でき、DB は自動でバックアップします。同じ元は 2 回取り込めません。取り消しは <hi>/tsmp import undo <元>'
+  main:
+  - 見る|自分の記録|壊した数・置いた数・活動時間・移動距離|/tsmp me|run|tsmp.use
+  - 見る|ランキング|項目ごとの順位|/tsmp top|run|tsmp.use
+  - 見る|今回の作業|いまログインしてからの記録|/tsmp session|run|tsmp.use
+  - 画面に出す|サイドバー|画面の右に記録を出す|/tsmp sidebar|run|tsmp.use
+  - 画面に出す|HUD|手持ちと残り量を出す|/tsmp hud|run|tsmp.use
+  - 画面に出す|ボード|地面に置く表示板|/tsmp board|run|tsmp.use
+  - 範囲で数える|プロジェクト|期間と範囲を決めて数える|/tsmp project|run|tsmp.use
+  - 範囲で数える|ゾーン|場所を決めて数える|/tsmp zone|run|tsmp.use
+  - 管理|管理メニュー|ログ・書き出し・再読み込みなど|/tsmp admin|run|tsmp.log,tsmp.rollback,tsmp.export,tsmp.reload,tsmp.area
   sidebar:
   - 項目を選ぶ|活動時間|オンラインで動いていた時間の累計(止まって2分を超えた分は除く)|{p}活動時間|run|tsmp.use
   - 項目を選ぶ|移動距離|歩く・走る・泳ぐ・飛ぶで動いた距離(乗り物・テレポートは除く)|{p}移動距離|run|tsmp.use

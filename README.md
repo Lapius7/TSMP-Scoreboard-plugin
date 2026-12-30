@@ -174,7 +174,7 @@ The types are defined under `area-types` in `config.yml` (the key keeps its old 
 
 | Source | Becomes | Notes |
 |---|---|---|
-| `plan` (`plugins/Plan/database.db`) | Active time | Session length minus AFK time, summed per player. `--before yyyy-MM-dd` keeps only sessions that ended earlier. |
+| `plan` (`plugins/Plan/database.db`) | Active time | Session length minus AFK time, summed per player. `--before yyyy-MM-dd` keeps only sessions that ended earlier. The current TSMP value is still subtracted, so less is added if TSMP has already counted later activity. |
 | `vanilla` (`<world>/players/stats/*.json`) | Mined (per block and total), leveling, moved | `minecraft:mined`; walk, sprint, crouch, swim, fly and elytra distance in metres (no vehicles). |
 
 Not importable: Plan kills and deaths, vanilla play time (it includes idle time), and vanilla placed/piston counts (the vanilla stats have no placed-block count). Nothing is imported into zones or projects, because the old data has no positions.

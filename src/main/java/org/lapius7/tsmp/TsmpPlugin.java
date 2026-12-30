@@ -198,8 +198,7 @@ public final class TsmpPlugin extends JavaPlugin {
                 for (UUID u : who) if (counters.has(Metric.global(Kind.PLAYTIME), u)) done.add(u);
                 for (Importer.Item i : items) if (!done.contains(i.uuid())) counters.add(Metric.global(i.kind()), i.uuid(), i.amount());
                 rankCache.clear();
-                store.flush(counters.drainDirty());
-                store.saveMeta("seed.basics", Long.toString(System.currentTimeMillis()));
+                store.flush(counters.drainDirty(), "seed.basics");
                 getLogger().info("Started playtime, deaths and kills from vanilla statistics (" + items.size() / 3 + " players).");
             });
         });
