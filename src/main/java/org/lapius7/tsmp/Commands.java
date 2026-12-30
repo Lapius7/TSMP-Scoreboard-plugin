@@ -1391,7 +1391,7 @@ final class Commands implements CommandExecutor, TabCompleter, org.bukkit.event.
         if (!joined.contains(" zone:")) l.add("zone:");
         if (!joined.contains(" rows:")) l.add("rows:");
         if (!joined.contains(" mode:")) l.add("mode:");
-        if (n == 3) l.add("<タイトル>");
+        if (n == 3) l.add("<title>");
         return f(l, cur);
     }
 
@@ -1431,7 +1431,7 @@ final class Commands implements CommandExecutor, TabCompleter, org.bukkit.event.
                 return n <= 7 ? f(List.of("~"), cur) : List.of();
             }
             case "create" -> {
-                if (n == 2) return f(List.of("<名前>"), cur);
+                if (n == 2) return f(List.of("<name>"), cur);
                 if (n == 3) {
                     List<String> l = new ArrayList<>(pl.cfg().types.keySet());
                     l.add("~");
@@ -1456,7 +1456,7 @@ final class Commands implements CommandExecutor, TabCompleter, org.bukkit.event.
         if (write ? !edit : !can(s, "tsmp.use")) return List.of();
         switch (sub) {
             case "create" -> {
-                if (n == 2) return f(List.of("<新しい名前>"), cur);
+                if (n == 2) return f(List.of("<new-name>"), cur);
                 List<String> l = new ArrayList<>();
                 if (!List.of(a).contains("--all")) l.add("--all");
                 boolean linked = a.length > 3 && Arrays.stream(a, 3, a.length - 1).anyMatch(x -> !x.startsWith("--"));
@@ -1588,7 +1588,7 @@ final class Commands implements CommandExecutor, TabCompleter, org.bukkit.event.
         if (!edit) return List.of();
         switch (sub) {
             case "create" -> {
-                if (n == 2) return f(List.of("<名前>"), cur);
+                if (n == 2) return f(List.of("<name>"), cur);
                 if (n == 3) return tabItems(cur);
                 return n == 4 ? f(List.of("5", "10", "15", "20"), cur) : List.of();
             }
@@ -1598,7 +1598,7 @@ final class Commands implements CommandExecutor, TabCompleter, org.bukkit.event.
                 if (a[2].equalsIgnoreCase("here")) return List.of();
                 return tabEdit(Edit.Target.BOARD, a, 3, n, cur);
             }
-            case "clone" -> { return n == 2 ? f(boards, cur) : n == 3 ? f(List.of("<新しい名前>"), cur) : List.of(); }
+            case "clone" -> { return n == 2 ? f(boards, cur) : n == 3 ? f(List.of("<new-name>"), cur) : List.of(); }
             case "remove", "delete", "move" -> { return n == 2 ? f(boards, cur) : List.of(); }
             case "set" -> {
                 if (n == 2) return f(boards, cur);

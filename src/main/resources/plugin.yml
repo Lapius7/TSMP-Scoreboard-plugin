@@ -28,7 +28,7 @@ permissions:
     description: 過去データ(Plan・バニラ統計)の取り込みと取り消し
     default: op
   tsmp.vars.others:
-    description: 他のプレイヤーの変数一覧(/tsmp vars <プレイヤー>)
+    description: 他のプレイヤーの変数一覧(/tsmp vars <player>)
     default: op
   tsmp.reload:
     description: 設定の再読み込みと状態表示
